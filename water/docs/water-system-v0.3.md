@@ -1,0 +1,248 @@
+<!-- Markdown copy of the living doc https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s as of 2026-12-05. The doc is the source of truth. -->
+
+# Water System v0.3: Main Reservoir and Sector Tanks
+
+2026-12-05 · Draft for Greg's review. Anything marked **GUESS** needs a measurement or a decision.
+
+## Summary
+
+One main reservoir beside the board feeds two elevated sector tanks inside the city, one in the west half and one in the east half. Each tank stores water for its half of town. A single 12 V pump sends water up a visible fill main that crosses the railroad on a small pipe bridge, then splits to the two tanks. Each tank drains by gravity through its sector's demand valve back to the reservoir, so the loop stays closed. The return lines run under the board because a gravity line cannot climb over the track.
+
+Main design points:
+
+- **Tanks in the two halves of the city:** each tank stands in an open infield area (about 17 × 18 cm) between the buildings and the railroad curve.
+- **Tanks of 1.6 L (12 × 12 cm), on 8 cm stands:** these fit the infield spots. A low, wide reservoir is needed so the under-board returns can fall to it, and with that reservoir larger tanks would leave too little water over the pump.
+- **Main reservoir:** a low, wide 40 × 30 × 10 cm clear tub holding 8.9 L. Its water must stay below the under-board return lines, and it has to hold every litre in the loop.
+- **Pumped lines over the track, gravity lines under it:** this matches real practice. Pressure mains can go over obstacles, while gravity lines need a continuous fall.
+- **Honest service lights:** each sector's building lights are wired through that tank's low float and its supply valve, not through software, so a spoofed display can't hide an outage.
+- **Legacy notes:** the previous Cyber City used two tanks with a pump each and a Pi at 172.16.3.50 on water VLAN 30, with pumps that appear to be switched at wall voltage. This design keeps everything near water at 12 V.
+
+## Layout and placement
+
+Placement image: `water/docs/water-system-v0.3-placement.png` in the repo (also in the project files).
+
+| Item | Where (scan coordinates) | Footprint | Height | Notes |
+|---|---|---|---|---|
+| T-100 main reservoir + P-101 pump | Table beside the back-left corner, X −47 to −17, Z 40 to 80 | 30 × 40 cm | 10 cm tub | **GUESS:** this table space is free |
+| RTU-100 + 12 V supply | Shelf above the reservoir, out of any drip path | – | – | Pump station |
+| T-200 Tank A, Sector A (west half) | Infield west, X 6 to 21, Z 13 to 29, between the left curve and B1/B4 | 15 × 16 cm stand | Tank floor 8 cm above the board, top about 25 cm | Elevated tank |
+| T-300 Tank B, Sector B (east half) | Infield east, X 104 to 119, Z 13 to 29, between B2/B8 and the right curve | 15 × 16 cm stand | As Tank A | Elevated tank |
+| Valve vaults (XV fill, XV supply, needle valve, RTU-200/300) | Under the board directly below each tank, with a small drip tray | – | – | Real tanks have a valve vault beside them. A small model valve house on the surface is an option |
+
+**Fill main (visible).** Clear tubing about 6 mm ID runs from the pump up onto the board at the back-left corner. It crosses the track on a pipe bridge near X 8, Z 53, then runs along the back of the infield behind B1 and B2 (Z about 50, which the scan shows is clear). Branches drop south to each tank. **GUESS:** the bridge needs about 8 cm of clearance above the rails for HO scale. Measure the tallest rolling stock.
+
+**Returns and overflows (hidden).** Each tank's demand line and overflow drop through a hole in the board beside the tank. They run under the board to the back-left edge and into the reservoir. Each line must fall all the way: from about 13 cm above the table under the board to about 9 cm at the reservoir inlet. That is about 4 cm over 1.4 m for Tank B (about 3 %), so clip the tubing to the underside every 20 cm. This crosses under the railroad like a real utility line in a casing. **GUESS:** the board is open underneath, about 2 cm thick, with about 13 cm of space below.
+
+**Sightlines.** The tanks are about 25 cm tall against buildings of 4-13 cm, so they read as the town's water towers. They stand at the west and east ends of the infield, so they do not hide the main buildings from the front edge. **GUESS:** the audience faces the front edge.
+
+**Stability.** A full tank weighs about 1.9 kg at 8 cm above the board. Screw the stand to the board.
+
+## Hydraulic design
+
+### Flow path
+
+1. P-101 in T-100 pumps through HV-101 (throttle) to a tee.
+2. The tee has a 2 mm minimum-flow bypass back to T-100.
+3. Next come FT-101 (flow meter) and the fill main, with the pipe bridge over the track.
+4. Inside the city the main tees to XV-201 (Tank A) and XV-301 (Tank B). The fill valves sit in the valve vault under each tank, and a short riser runs up the stand.
+5. Each tank inlet enters from the top, ending above the overflow lip. The air gap stops back-siphoning.
+6. Each tank's bottom outlet runs through HV-x03 (needle valve, the sector's demand) and XV-x02 (sector supply valve) to the under-board return.
+7. A separate overflow tube of at least 10 mm ID runs from each tank's overflow standpipe to the reservoir.
+8. Returns enter the reservoir lid about 1.5 cm above its highest water level (an air gap).
+
+### Sector tanks T-200 and T-300 (identical)
+
+Each is a clear food-safe container of about 12 × 12 cm inside (144 cm²), at least 16 cm tall, with a lid, a screened vent and bulkhead fittings. Levels are in mm above the tank floor, and 100 % = 110 mm.
+
+| Level | mm | % | What happens |
+|---|---|---|---|
+| Overflow lip | 120 | 109 | Passive overflow to the reservoir |
+| LSHH float | 110 | 100 | Hard-wired: opens the fill valve's coil circuit |
+| High alarm (LT) | 102 | 93 | Operator alarm |
+| Fill stop | 95 | 86 | Control setpoint |
+| Fill start | 55 | 50 | Control setpoint (tank calls for water) |
+| Low alarm (LT), top of fire reserve | 38 | 35 | Operating storage used up; priority no longer protects the other tank |
+| LSL float, emergency floor | 16 | 15 | Sector service lights go off; low-low alarm |
+| Low-low alarm (LT) | 11 | 10 | Backup to the float |
+
+Each tank holds 1.58 L at 100 % and 1.73 L at the overflow. The operating swing from fill start to fill stop is 0.58 L. Bands: **operating** storage 35-100 %, **fire reserve** 15-35 %, **emergency** storage 0-15 %.
+
+Level sensor: an A02YYUW ultrasonic sensor in the lid. Its face sits at 150 mm or more, which keeps it 30 mm (its blind zone) above the overflow lip.
+
+### Main reservoir T-100
+
+A clear low tub, about 40 × 30 cm inside (1,200 cm²) and 10 cm tall. Fill it with **8.9 L** with both tanks empty, and mark the fill line at 74 mm.
+
+| Condition | Reservoir level |
+|---|---|
+| Both sector tanks empty | 74 mm |
+| Normal (both tanks around 65 %) | about 56 mm |
+| Both tanks at fill stop | about 47 mm |
+| Both tanks at their overflow lip (two failures) | about 41 mm |
+
+| Level | mm | What happens |
+|---|---|---|
+| Return inlets | 90 | Air gap above the highest water |
+| High alarm (LT) | 80 | Someone overfilled the loop |
+| Low alarm (LT) | 42 | Possible leak (the inventory balance catches it earlier) |
+| Low-low (LT) | 38 | Software pump stop |
+| LSLL float | 32 | Hard-wired pump trip (dry-run protection), in series with the E-stop |
+
+**GUESS:** pump submergence is the tightest margin. Lay the pump flat and bench-test that it stays primed at 35 mm. If it does not, use the fallback: an external self-priming 12 V diaphragm pump beside the tub, drawing through a bulkhead in the tub floor. That is a "dry-pit" pump station, which is also common in real plants.
+
+LT-100 is an A02YYUW sensor on a bracket above the tub, with its face at least 30 mm above the rim.
+
+### Pump, flow and timing
+
+- **P-101:** the 12 V brushless submersible from the wiring plan, throttled with HV-101 to about **1.5 L/min**. Static lift is about 0.4 m, from the reservoir to the top of the tank inlets.
+- **Bypass:** a 2 mm orifice passes about 0.2 L/min whenever the pump runs (**GUESS**, set on the bench). FT-101 is downstream of it, so it reads delivered flow.
+- **Flow meter:** a YF-S401 (about 0.3-6 L/min) rather than the YF-S201 (1-30 L/min), which is too coarse at 1.5 L/min.
+- **Demand:** each needle valve is set for about **0.25 L/min** at normal level, with a demo range of 0.1-0.6 L/min. Gravity flow falls as the tank empties, roughly with the square root of the head, so the simulator should model it that way.
+- **Cycle:** a fill from start to stop takes about 30 s. A drain from stop to start takes about 2.3 min.
+- **Ride-through:** with the pump off, a full sector lasts about **4.5 min or more** before reaching its emergency floor. This supports the substation tie-in story ("stored water buys time").
+- **Overflow capacity:** a 10 mm ID overflow passes about 3 L/min at this head (rough estimate), twice the throttled pump. Prove it at commissioning.
+
+## Valves
+
+All four solenoids are the same 12 V normally closed, direct-acting, zero-pressure plastic valve from the wiring plan, so one spare covers them all. The demand side runs on gravity at about 1-2 kPa, so the valves must be zero-pressure types. Check that the coil is rated for continuous duty, because the supply valves stay energized.
+
+| Tag | Role | Fail position | Real-world note |
+|---|---|---|---|
+| XV-201, XV-301 | Tank fill (stands in for an altitude valve) | Closed (correct: no overfill) | Real altitude valves close on high level by themselves. Here the LSHH float does that |
+| XV-202, XV-302 | Sector supply / isolation (energized = open) | Closed: power loss cuts sector service | Real distribution valves fail as-is. Normally open zero-pressure valves exist (e.g. Tameson ST-DB, brass) at a higher price |
+| HV-101 | Pump throttle | Manual | – |
+| HV-203, HV-303 | Sector demand (needle valve) | Manual | The presenter turns these for high demand |
+
+## Instruments and I/O by site
+
+Each site is its own RTU (an ESP32 running Modbus TCP), as real tank sites are remote telemetry sites. **GUESS:** an ESP32 for each site. The tank RTUs sit in the valve vaults under the board, mounted above the valves.
+
+### RTU-100: pump station (at the reservoir)
+
+| Tag | Type | Signal |
+|---|---|---|
+| LT-100 | A02YYUW ultrasonic, reservoir level | UART |
+| LSLL-100 | Float, low-low | DI, and hard-wired in the pump enable chain |
+| FT-101 | YF-S401 flow meter | Pulse DI |
+| YS-101 | Pump running feedback (current sense or K1 auxiliary contact) | DI |
+| HS-101 | Hand-Off-Auto switch (Hand and Auto contacts) | 2 DI |
+| HS-102 | Local/Remote switch | DI |
+| XS-101 | E-stop / K1 healthy | DI |
+| P-101 | Pump run command | DO (relay) |
+| XA-100 | Alarm beacon | DO |
+
+### RTU-200 (Tank A, west) and RTU-300 (Tank B, east)
+
+| Tag (A / B) | Type | Signal |
+|---|---|---|
+| LT-201 / LT-301 | A02YYUW ultrasonic | UART |
+| LSL-201 / LSL-301 | Float at 16 mm (emergency floor), which also switches the service lights | DI through an optocoupler |
+| LSHH-201 / LSHH-301 | Float at 110 mm whose contact opens when wet, in series with the fill-valve coil | Hard-wired; the RTU reads the coil voltage after the float as "fill valve powered" (DI) |
+| XV-201 / XV-301 | Fill valve | DO |
+| XV-202 / XV-302 | Sector supply valve | DO |
+| XL-202 / XL-302 | Service lights (LEDs in that half's buildings) | Hard-wired: valve coil supply, then LSL float, then LEDs. On only if the valve is powered open and the tank is above its emergency floor |
+
+Totals: 3 ultrasonic sensors, 5 floats, 4 solenoid valves, 1 flow meter, 7 relay outputs.
+
+## Control philosophy (for the software thread)
+
+**Modes.** As in v0.1 at the pump station: Hand-Off-Auto plus Local/Remote. HAND is hard-wired through K1, so the HH floats and the LSLL float still apply. The HMI adds a fill enable per tank and open/close for each sector supply valve.
+
+**Fill calls.** A tank calls for water at 55 mm or below and stops calling at 95 mm or above.
+
+**One tank at a time.** This keeps the flow split predictable and makes FT-101 attributable to one tank.
+- If both call, the **priority sector** fills first (**GUESS**: Sector B; Greg to decide).
+- If the waiting tank drops below 38 mm (into fire reserve), open both and share the flow.
+- If one fill lasts more than 3 min, switch tanks.
+
+**Sequencing.**
+- Start: open the fill valve, wait 1 s, then start the pump.
+- Stop: stop the pump, wait 1 s, then close the valve.
+- Switch tanks: open the next valve, wait 1 s, then close the previous one (make before break).
+
+**Pump permissives:** AUTO with the E-stop healthy; LSLL-100 wet and LT-100 above 38 mm; at least one fill valve commanded open and powered; the 10 s minimum off time elapsed; no latched fail-to-start alarm.
+
+**Pump trips:**
+- No flow: FT-101 below 0.4 L/min for 5 s while running. This catches a pipe off the bridge, an air lock or a stuck valve.
+- Fail to start.
+- No fill valve open for 2 s.
+- Reservoir low-low.
+- RTU-100 loses the master (local failsafe: pump off).
+
+**Tank interlocks.** LT at or above 110 mm, or LSHH wet, closes that fill valve in software. The float has already cut it in hardware.
+
+**Integrity checks** (these make spoofing visible):
+- **Level vs floats** per tank, as in v0.1.
+- **Flow vs level.** While one tank fills, its rate of rise plus its estimated demand should match FT-101 within 30 % over 20 s. Otherwise raise *Flow/level mismatch*.
+- **Inventory balance.** V100 + V200 + V300 should equal 8.4 L (8.9 L minus about 0.5 L in the lines) within 0.3 L for 15 s. Otherwise raise *Inventory mismatch: leak or bad sensor*.
+
+**Communications loss:**
+
+| Lost link | Behaviour |
+|---|---|
+| Tank RTU loses the master (5 s) | Closes its fill valve and holds its supply valve as-is (fail-last). The HH float still protects it |
+| Pump RTU loses the master (2 s) | Pump off. An operator can still run it in HAND |
+| Master loses a tank RTU | Alarm; that tank counts as not calling. Optional scenario knob: a "fill on timer" fallback (real utilities do this, and it can overflow a tank) |
+
+**Calculated values for the HMI:** time to emergency floor for each sector at the current demand. Optionally, water age (turnover) per tank.
+
+## Layers of protection
+
+| Hazard | Control | Alarm | Independent hardware | Passive |
+|---|---|---|---|---|
+| Tank overfill | Fill stop at 95 mm | High alarm at 102 mm | LSHH float cuts the fill-valve coil at 110 mm | Overflow at 120 mm to the reservoir, then the vault drip tray |
+| Pump dry run | Low-low stop at 38 mm | Low alarm at 42 mm | LSLL float in the K1 chain at 32 mm | Sizing: only a leak can take the level that low |
+| Dead-head | Pump stops with no fill valve open | No-flow alarm | – | 2 mm bypass orifice |
+| Leak or spill | Inventory balance | Reservoir low alarm | E-stop | Drip trays under the reservoir and each vault, GFCI strip, 12 V only, electronics above the water |
+
+## Network (proposal, aligned with the legacy plan)
+
+**GUESS:** reuse the legacy water VLAN 30 (172.16.3.0/24, gateway .1).
+
+| Device | Address |
+|---|---|
+| Controller / master | 172.16.3.50 |
+| RTU-100 (pump station) | 172.16.3.51 |
+| RTU-200 (Tank A) | 172.16.3.52 |
+| RTU-300 (Tank B) | 172.16.3.53 |
+| HMI | On ICS VLAN 50 (172.16.0.0/24) |
+
+This conflicts with the 192.168.50.x draft in the scenario script, so record the choice in the repo's `network/` folder.
+
+## Parts change vs the wiring plan v1 (rough, prices not checked)
+
+| Change | Qty | Rough cost |
+|---|---|---|
+| Extra A02YYUW ultrasonic sensors | +2 | $30-35 |
+| Extra floats (5 total vs 3) | +2 | $6 |
+| Extra zero-pressure NC solenoid valves | +3 | $30-45 |
+| YF-S401 in place of YF-S201 | swap | ~$0 |
+| ESP32 boards for 3 RTUs, small relay boards, PC817 optocouplers | 3 | $30-40 (offsets part of the Pi) |
+| 40 × 30 × 10 cm clear tub, two 12 × 12 cm tanks | 3 | $15 |
+| Needle valves, tees, 10 mm overflow tubing, bulkheads, tubing clips | – | $20 |
+| Tank stands, pipe bridge (dowel / acrylic) | – | $10 |
+| **Total added** | | **about $95-125 over v1** |
+
+Ways to cut cost:
+- Manual sector supply valves (−$25; loses the "isolate a sector" attack).
+- Drop LT-100 (−$15; loses the inventory balance).
+- One Pi in place of three ESP32s.
+
+## Commissioning tests (before any demo)
+
+1. **Slope check:** pour water into each return at the tank end and watch it reach the reservoir with no standing water under the board.
+2. **Leak test:** run each line for 30 minutes with towels under the vaults and the reservoir.
+3. **Overflow capacity:** force a fill valve open (HAND, with the HH float jumpered out) and confirm the overflow keeps up with the pump. Remove the jumper afterwards.
+4. **HH trip:** lift each HH float and confirm its fill valve closes while the RTU still commands it open.
+5. **Dry-run trip:** lower the reservoir and confirm the LSLL float stops the pump in AUTO and in HAND.
+6. **Pipe bridge:** run the longest train over the crossing at full speed.
+7. **Inventory and demand calibration:** record V100 + V200 + V300 at three states. Record each needle valve's flow at 80 mm and at 20 mm for the simulator.
+
+## Decisions for Greg
+
+1. **Under the board:** is it open underneath? How thick is the board, and how much space is below it? The hidden returns depend on this.
+2. **Railroad scale:** which scale is the railroad, and how tall is the tallest car? This sets the pipe bridge clearance. Or would you rather hide the fill main under the board too?
+3. **Sectors:** is the west/east split right (west: B1, B4, B7; east: B2, B3, B5, B6, B8), and which sector fills first?
+4. **Reservoir footprint:** is there room for 30 × 40 cm on the table at the back-left?
+5. **Network:** legacy 172.16.3.0/24 or the 192.168.50.x draft?
+6. **Sector supply valves:** the same NC valves (recommended for budget and spares), or pricier normally open valves for realistic fail-open behaviour?
