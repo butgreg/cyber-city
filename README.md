@@ -9,6 +9,7 @@ a main reservoir, a 12 V pump and two sector tanks, run by a Python/Modbus contr
 |---|---|
 | `water-station/` | Controller, process simulator, HMI and tests (v0.1, single tank). See `water-station/README.md` |
 | `docs/` | Design notes and placement images |
+| `scan/cyber-city-scan.stl` | Phone 3D scan of the current physical city (units: meters, about 1-2 cm accuracy). All builds must fit around the railroad loop |
 | `docs/cyber-city-concept.md` | Original Cyber City concept: physical model town, parts list ideas, demo scenarios |
 
 ## Design documents (living docs)
@@ -27,5 +28,4 @@ The software is deliberately insecure (no authentication) for the demos: only ru
 
 ## Not in this repo
 
-- The 3D scan of the city (`Cyber City.stl`, ~8.6 MB): ask Greg.
 - The legacy Cyber City PDF: it contains lab credentials, so it stays out of version control. Never commit passwords, keys or `.env` files.
