@@ -348,5 +348,13 @@ class TestIntegrity(unittest.TestCase):
         self.assertTrue(r.plant.rtus[200].image.di[1] and r.plant.rtus[300].image.di[1])
         self.assertEqual(r.st(Status.ALARMS2) & 0x80, 0)   # no "no valve" trip in HAND
 
+    def test_hand_stops_pump_when_both_towers_at_high_high(self):
+        # K-FD in the HAND leg: no fill valve powered, no pump (there is no bypass)
+        r = Rig()
+        r.world(World.HOA, 1)
+        r.plant.a = r.plant.b = 121.0
+        r.run(3)
+        self.assertFalse(r.plant.pump_running)
+
 if __name__ == "__main__":
     unittest.main()

@@ -27,7 +27,7 @@ setpoints come from the design doc `../docs/water-system-v0.4.md`; wiring and pi
    python hmi.py             # operator screen on http://127.0.0.1:8080
    ```
 3. Use the presenter panel in another window: `python panel.py status`, `python panel.py --help`
-4. Tests: `python -m unittest discover -s tests -v` (20 scenarios, run the .st program against the simulator)
+4. Tests: `python -m unittest discover -s tests -v` (21 scenarios, run the .st program against the simulator)
 
 `softplc.py` is a stand-in for OpenPLC so the demo runs anywhere. It uses `st_interp.py`, a small
 Structured Text interpreter written for this project, and the same `modbus_master.json` OpenPLC

@@ -146,4 +146,5 @@ the HMI's horn indicator) is on while an alarm is unacknowledged.
   the new valve before closing the old one.
 - No bypass: the pump trips if FT-101 is under NO_FLOW for 2 s, and if FD drops for 2 s.
 - HAND is hard-wired: K1 runs the pump and K-HAND opens both fill valves, downstream of the
-  LSHH relays. The PLC stands back and does not trip on "no valve" in HAND.
+  LSHH relays. K-FD (driven by FD) sits in the HAND leg, so in HAND the pump stops as soon as
+  no fill valve has power. The PLC stands back and does not trip on "no valve" in HAND.

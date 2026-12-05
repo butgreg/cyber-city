@@ -171,6 +171,9 @@ class Plant:
             if hoa == 1 and k1:
                 fill[site] = self.lshh_ok[site] and not stuck    # K-HAND opens it in hardware
             fill[site + 1] = (rtu.image.co[TankCO.FILL_OPEN] or (hoa == 1 and k1)) and self.lshh_ok[site]
+        # K-FD: in HAND the pump only runs while a fill valve has power (no dead-heading)
+        if hoa == 1 and not (fill[201] or fill[301]):
+            self.pump_running = False
 
         # ---- hydraulics
         primed = self.res > PUMP_DRY_MM
