@@ -76,6 +76,20 @@ Each tank holds 1.58 L at 100 % and 1.73 L at the overflow. The operating swing 
 
 Level sensor: an A02YYUW ultrasonic sensor in the lid. Its face sits at 150 mm or more, which keeps it 30 mm (its blind zone) above the overflow lip.
 
+**Closed tops, like a real water tower.** All three tanks have closed tops, as real treated-water storage must (open tanks are a contamination risk). Each sector tank gets a glued or screwed lid shaped as a shallow cone roof, painted like a water-tower roof, while the walls stay clear so the audience can see the level. A closed top needs these openings:
+
+- **Screened vent at the apex:** a hole of about 5 mm with fine mesh and a small mushroom cap, as on a real tower. Without it, the tank pulls a vacuum as it drains and the sector demand stops. Water would also squirt out of the vent as the tank fills, under pressure.
+- **Inlet:** through the roof, ending above the overflow lip (an air gap).
+- **Overflow:** stays inside the tank as a standpipe, and its tube runs down the outside of the stand, as real tower overflows do.
+- **Level sensor:** the A02YYUW mounts through the roof under the cone, with its face 30 mm or more above the overflow lip. Real towers usually measure level with a pressure transmitter at the base instead. A pressure sensor at the bottom bulkhead is an option if the roof gets crowded.
+- **Service hatch:** the roof cone lifts off, or has a screwed hatch, for cleaning and float adjustment.
+
+Option for a more tower-like look: a round tank about 13 cm across (133 cm²). For the same 1.58 L, it needs 119 mm in place of 110 mm, so scale every tank setpoint above by 1.08. Float leads and the inlet pass through cable glands in the roof.
+
+The main reservoir T-100 gets a lid too, with the return inlets, LT-100 and the pump cable passing through it. This matches a real covered clearwell.
+
+A closed top helps with the 47-degree board lift: splashes stay inside, and residual water can only leave through the vent or into the overflow standpipe, which drains harmlessly to the reservoir. It does not replace draining the tanks before lifting, because water at the vent would still spill.
+
 ### Main reservoir T-100
 
 A clear low tub, about 40 × 30 cm inside (1,200 cm²) and 10 cm tall. Fill it with **8.9 L** with both tanks empty, and mark the fill line at 74 mm.
