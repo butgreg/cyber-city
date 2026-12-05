@@ -1,4 +1,4 @@
-<!-- Markdown copy of the living doc https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT (revision 98) as of 2026-12-05. The doc is the source of truth. Drawings are in drawings/. -->
+<!-- Markdown copy of the living doc https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT (revision 99) as of 2026-12-05. The doc is the source of truth. Drawings are in drawings/. -->
 
 # Water Station Wiring Plan and Parts List (v2, three tanks)
 
@@ -204,6 +204,33 @@ This is the budget build. It comes to about **$283 if the legacy Water Pi (172.1
 | Plus wired Ethernet (item 27) | about $358 |
 
 Cuts considered and not taken: one ESP32 instead of three saves about $16 but removes the three field devices the attack scenarios use. Manual supply valves save $22 but lose the "isolate a sector" scenario. Running OpenPLC on the HMI laptop saves the Pi but breaks the loss-of-supervision demo, because killing the HMI would also kill the controller.
+
+### Amazon picks
+
+These are candidate Amazon listings for each line above, found by search on 5 Dec 2026. Amazon blocks automated page reads, so I could not confirm price, stock or the spec sheet on any of them. The costs in the table above are still estimates. Check the "before buying" column on each listing. Nothing has been bought.
+
+| # | Part | Amazon listing | Check before buying |
+|---|---|---|---|
+| 1 | ESP32 DevKitC, 3 | [AITRIP 3-pack ESP32-DevKitC, WROOM-32D](https://www.amazon.com/AITRIP-ESP32-DevKitC-Development-ESP32-WROOM-32D-Compatible/dp/B08HMJ1X6W) | 38-pin DevKitC layout, so the pin map holds |
+| 2 | Buck 12V to 5V, 3 | [HiLetgo LM2596S 5-pack](https://www.amazon.com/clp/B00LTSC564) | Adjustable: set each to 5.0V before connecting an ESP32 |
+| 3 | 2-channel relay board, 3 | [5-pack 2-channel 5V relay, optocoupled, high/low trigger](https://www.amazon.com/Isolated-Optocoupler-Trigger-Raspberry-5V-2Channel/dp/B0BLYPBKS4) | Has the high/low trigger jumper (needs HIGH) |
+| 4 | PC817 4-channel input, 3 | [Alinan PC817 4-channel 4-pack](https://www.amazon.com/Alinan-Optocoupler-Isolation-Converter-Photoelectric/dp/B09ZH6D7CQ) | Input side rated 3.6 to 30V |
+| 5 | Automotive relays, 5 | [Nilight 50003R 5-pin relay 5-pack with sockets](https://www.amazon.com/clp/B0748F1JK4) | Sockets with leads save crimping |
+| 6 | IRLZ44N, 2 | [YINETTECH IRLZ44N 10-pack](https://www.amazon.com/YINETTECH-Transistors-29x10x4-5mm-Electronic-Controllable/dp/B0D3Q24JH6) | Must be IRL (logic level), not IRF |
+| 7 | Pump | [12V 6W food-grade brushless submersible pump, 2 L/min](https://www.amazon.com/Submersible-Water-Pump-Grade-Brushless/dp/B07R39RSRZ) | About 2 L/min is close to the 1.5 L/min target with the fixed throttle; confirm current draw |
+| 8 | Solenoid valves, 4 | [1/4 in direct-acting NC brass valve, "zero pressure start", 12V DC, EPDM](https://www.amazon.com/Solenoid-Normally-pressure-Orifice1-5mm-EPDM_DC12V/dp/B0D8XT47B2) | Most important check: it must open at 0 psi, because the towers give only a few cm of head. Also check continuous duty, coil watts, and NPT-to-barb adapters for 3/8 in tube |
+| 9 | Float switches, 10 | [Float switch 10-pack, 12/24V](https://www.amazon.com/Float-switch-Sensing-Switch-Sensor/dp/B0DW8TT9LM) | Small body that fits a 130 mm tower, reversible NO/NC, contact rating at least 0.5A |
+| 11 | YF-S401 flow sensor | [uxcell YF-S401, 1/4 in, 0.3 to 6 L/min](https://www.amazon.com/uxcell-Effect-Flowmeter-Counter-YF-S401/dp/B07WDCTY7D) | Barb fits the tube |
+| 14 | Tubing | [Rollerflex food-grade clear vinyl, 1/4 in ID x 3/8 in OD, 50 ft](https://www.amazon.com/clp/B07D9DJZCX) | Matches the 3/8 in OD tube in Water System v0.4 |
+| 17 | 12V 10A supply | [BINZET 12V 10A 120W adapter](https://www.amazon.com/BINZET-Adapter-Converter-Regulator-Flexible/dp/B00Z9X4GLW) | Add a 5.5 mm barrel jack pigtail |
+| 18 | Inline fuse holders | [18 AWG inline ATC fuse holder 5-pack with 60 fuses](https://www.amazon.com/Inline-Holder-Automotive-Standard-Electric/dp/B0B4JW94TK) | The build needs 12 holders, so this means 3 packs. That probably costs more than the $10 line; a 6-way fuse block is the fallback |
+| 19 | HOA switch | Not linked | Needs a maintained ON-OFF-ON DPDT toggle. Most Amazon hits are momentary (ON)-OFF-(ON), which would spring back. Avoid those |
+| 21 | E-stop | [uxcell 22 mm mushroom E-stop, twist release, 1NO 1NC](https://www.amazon.com/Uxcell-Mushroom-Button-Emergency-Release/dp/B008ZY5OZO) | Wire the NC contact |
+| 23 | 4-core feed cable | [West Penn 3244 18 AWG 4-conductor, 25 ft](https://www.amazon.com/clp/B001N4EZVC) | Shielded, which is more than needed; any stranded 18/4 works |
+| 24 | XA-100 alarm lamp | [Alpinetech L22 22 mm 12V DC LED pilot light, 2-pack](https://www.amazon.com/Alpinetech-Pilot-Panel-Indicator-Light/dp/B00HU06PIY) | 12V DC version |
+| 26 | ZS-001 board-down switch | [HiLetgo KW12-3 roller lever microswitch 10-pack](https://www.amazon.com/HiLetgo-KW12-3-Roller-Switch-Normally/dp/B07X142VGC) | Spares for the leak and lid switches |
+
+Not linked: diodes and resistors (any assortment kit), LEDs, the tub, liners and drip trays (household items), the Pi, and the W5500 modules.
 
 ## Safety notes
 
