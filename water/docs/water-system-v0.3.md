@@ -35,8 +35,8 @@ Placement image: `water/docs/water-system-v0.3-placement.png` in the repo (also 
 
 **Keep water away from the control box.** The space under the board is the control enclosure, so the water side follows the rule real plants use: keep water out of the electrical room. No valve, fitting or joint goes inside the box. Only continuous tube runs pass through it, inside a sleeve.
 
-- Move the valve vaults onto the surface: each tower gets a small model valve house beside it, holding XV-x01, XV-x02, the needle valve and their drip tray. Only their wires go down into the box, to the tank RTU, which stays dry inside the box.
-- Inside the box, the return and overflow tubes from each tower run in one continuous sleeve (about 25 mm flexible conduit), clipped under the board with a steady fall to the back-left. They leave through a notch at the top of the back rail, near the hinge, with the 25 cm service loop. A leak then runs down the sleeve and out of the box toward the reservoir, not onto the electronics. Mount the electronics on the box floor or side rails, never directly under a sleeve.
+- Move the valve vaults onto the surface: each tower gets a small model valve house beside it, holding XV-x01, XV-x02, the needle valve and a lidded drip tray. Print the houses in PETG or ASA, not PLA, and give them vent slots, because a supply-valve coil is energized all the time (about 13 W) and could soften PLA in a closed house. Only their wires go down into the box, to the tank RTU, which stays dry inside the box.
+- Inside the box, the return and overflow tubes from each tower run in one continuous sleeve (about 25 mm flexible conduit), clipped under the board with a steady fall to the back-left. They leave through a notch at the top of the back rail, near the hinge, with the 25 cm service loop. A leak then runs down the sleeve and out of the box toward the reservoir, not onto the electronics. Never mount electronics directly under a sleeve. Each tank RTU box hangs from the plywood below its tower, beside its sleeve rather than beneath it.
 - Each valve vault keeps its own drip tray, and a short water-sensing strip on the box lid can feed a spare RTU input as a leak alarm (optional).
 - Drill holes through the plywood with a 1-2 mm gap around the tube and seal them with silicone, so spills on the grass surface don't run down the tubes.
 - 19 mm plywood takes wood screws well, so screw the tower legs through it with washers underneath rather than into the grass layer alone.
@@ -153,7 +153,7 @@ All four solenoids are the same 12 V normally closed, direct-acting, zero-pressu
 
 ## Instruments and I/O by site
 
-Each site is its own RTU (an ESP32 running Modbus TCP), as real tank sites are remote telemetry sites. **GUESS:** an ESP32 for each site. The tank RTUs sit inside the platform box below each tower, away from the water sleeves, and wire up to the valve houses.
+Each site is its own RTU (an ESP32 running Modbus TCP), as real tank sites are remote telemetry sites. **GUESS:** an ESP32 for each site. Each tank RTU is in a small box screwed to the underside of the plywood below its tower, never under a water sleeve. Its roughly 10 conductors to the tower and valve house then lift with the board, and only the pump station feeds cross the hinge.
 
 ### RTU-100: pump station (at the reservoir)
 
