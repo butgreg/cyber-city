@@ -19,8 +19,10 @@ These are Claude Docs owned by Greg. Ask him for access if a link doesn't open f
 
 - Water System v0.3: Main Reservoir and Sector Tanks: https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s
   (Markdown snapshot: `docs/water-system-v0.3.md`, placement image: `docs/water-system-v0.3-placement.png`)
-- Wiring plan and parts list (v1 plus the three-tank v2 section): https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT
+- Wiring plan and parts list v2 (three tanks): https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT
+  (Markdown snapshot: `docs/wiring-plan-v2.md`)
 - Presenter script and scenario design: https://claude.ai/artifact/7qxQYhgh94QBykQCRzXGaV
+  (Markdown snapshot: `docs/demo-scenarios.md`, written for the single-tank v0.1 station)
 - Earlier reservoir draft: `docs/reservoir-design-v0.1.md`
 
 ## Safety
