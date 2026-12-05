@@ -1,131 +1,121 @@
-# Cyber City water station: controller, simulator and HMI (v0.1)
+# Cyber City water station: OpenPLC program, simulator and HMI (v0.4)
 
-First working version of the control software for the Cyber City **water storage and
-distribution** station. It runs entirely on one PC with no hardware: a simulated tank
-stands in for the physical model until the ESP32 and pump are wired up.
+Control software for the Cyber City **water storage and distribution** station: one reservoir
+(T-100) and pump (P-101) fill two sector water towers (T-200 Tank A west, T-300 Tank B east),
+one at a time. Each tower drains by gravity through its sector supply valve back to the reservoir.
 
-```
- Browser  ──HTTP──►  hmi.py  ──Modbus TCP :5020──►  controller.py  ──Modbus TCP :5021──►  process_sim.py
- (operator screen)   (HMI)                           (software PLC)                        (field I/O board + tank)
-                                                                                                ▲
-                                                              panel.py ──Modbus TCP :5029───────┘
-                                                              (presenter: switches, demand, faults)
-```
-
-The HMI and the controller are separate programs. Closing the HMI does not stop the plant.
-
-## Quick start (Windows)
-
-1. Install Python 3.11 or newer, then in this folder: `pip install -r requirements.txt`
-2. Double-click `start_demo.bat`. It opens three console windows and the operator screen at
-   http://127.0.0.1:8080
-3. In a fourth window, use the presenter panel, for example `python panel.py status`
-
-Manual start (any OS), one terminal each:
+The controller is an **OpenPLC** program in Structured Text, `../plc/water_station.st`. All
+addresses are in `../plc/TAG_MAP.md` (the single source of truth). Hydraulics, floats and
+setpoints come from the design doc `../docs/water-system-v0.4.md`; wiring and pins from
+`../docs/wiring-plan-v2.md`.
 
 ```
-python process_sim.py            # add --speed 4 to make the tank fill/drain 4x faster
-python controller.py
-python hmi.py
+ Browser ─HTTP─► hmi.py ─Modbus :5020/502─► PLC: OpenPLC Runtime (Pi)  ─Modbus─► RTU-100 pump station
+                                              or softplc.py on one PC         ├► RTU-200 Tank A
+                                              (both run water_station.st)     └► RTU-300 Tank B
+                                                                                  ▲ (process_sim.py on one PC)
+                                                     panel.py ─Modbus :5029──────┘ presenter's hands
 ```
 
-Tests for the control logic: `python -m unittest discover -s tests -v`
+## Quick start on one PC (no hardware)
+
+1. Python 3.11 or newer, then in this folder: `pip install -r requirements.txt`
+2. Double-click `start_demo.bat` (or run these three, one terminal each):
+   ```
+   python process_sim.py     # three simulated RTUs + the water; --speed 4 runs the water 4x faster
+   python softplc.py         # runs ../plc/water_station.st, polls the RTUs like OpenPLC would
+   python hmi.py             # operator screen on http://127.0.0.1:8080
+   ```
+3. Use the presenter panel in another window: `python panel.py status`, `python panel.py --help`
+4. Tests: `python -m unittest discover -s tests -v` (20 scenarios, run the .st program against the simulator)
+
+`softplc.py` is a stand-in for OpenPLC so the demo runs anywhere. It uses `st_interp.py`, a small
+Structured Text interpreter written for this project, and the same `modbus_master.json` OpenPLC
+uses. It is not a certified runtime: commissioning happens on real OpenPLC.
+
+![Operator screen](hmi_screenshot.png)
+
+## Running it on the real OpenPLC (Pi 4 at 172.16.3.50)
+
+1. Install OpenPLC Runtime v4 on the Pi and the OpenPLC Editor v4 on a PC. (v3 is end of life.)
+2. In the Editor, create a project, add the program from `../plc/water_station.st` (the function
+   blocks `HeartbeatMonitor` and `SectorTank`, the program `WaterStation` and the configuration
+   with one 100 ms task) and build it.
+3. Enable the Modbus master plugin and add the three RTUs from `../plc/modbus_master.json`,
+   changing `host` to 172.16.3.51, .52, .53 and `port` to 502. Use "keep last value" on errors;
+   the program's heartbeat checks catch a dead RTU.
+4. Enable the Modbus slave (TCP 502) and download to the Pi.
+5. Point the HMI at it: `python hmi.py --plc 172.16.3.50 --plc-port 502`.
+6. Each ESP32 runs a small Arduino Modbus TCP sketch (not written yet) with the RTU register
+   layout in `TAG_MAP.md` and the watchdog failsafe described there.
+
+## How the station is controlled
+
+- **Float-only towers** (Greg's call). Each tower has four floats: LSL-x01 at 17 mm (sector
+  lights, emergency floor), LSL-x02 at 60 mm (fill start), LSH-x01 at 103 mm (fill stop) and
+  LSHH-x01 at 119 mm (hard trip of the fill valve). The screen shows which band the water is in.
+  The reservoir has floats only: LSL-100 at 38 mm (alarm) and LSLL-100 at 32 mm (pump trip in K1).
+- **AUTO.** A tower calls for water when its fill-start float goes dry and stops at the fill-stop
+  float. One tower at a time, priority tower first (Tank B by default). If the waiting tower stays
+  below fill start for 60 s (roughly its fire reserve) both fill together. A fill longer than
+  180 s hands over to the waiting tower.
+- **Valve before pump.** The pump starts only once a fill valve is proven open for 1 s; it stops
+  first and the valve closes 1 s later. There is no bypass, so the pump trips if FT-101 does not
+  see flow within 2 s, or if no fill valve has power (FD) for 2 s.
+- **Modes.** Hand-Off-Auto and Local/Remote switches at the pump station. HAND is hard-wired: K1
+  runs the pump and K-HAND opens both fill valves, still behind the LSHH relays. LOCAL makes the
+  HMI view-only: the PLC puts back every remote write, including ACK and RESET. In REMOTE the HMI
+  picks OFF, AUTO or MANUAL.
+- **Hard-wired protection** the software cannot override: LSHH relays cut the fill valves, the K1
+  chain (E-stop, board-down switch ZS-001, LSLL-100) cuts the pump, and each sector's lights are
+  wired through its low float.
+- **Alarms.** The beacon stays on while any alarm is active. ACK only silences the horn.
+- **Integrity checks.** Floats that disagree (a float wet above a dry one), water delivered
+  without the next float changing, valve power not matching the command, a pump running without
+  a command.
+
+### When communications are lost
+
+| What is lost | What happens |
+|---|---|
+| HMI | After 5 s the PLC raises *HMI communications lost*. AUTO carries on. A remote MANUAL drops to AUTO. The HMI shows a red banner |
+| A tank RTU | The PLC stops filling that tower. The RTU closes its fill valve after 5 s on its own and holds the supply valve |
+| RTU-100 | The PLC holds everything. The RTU turns the pump off after 2 s on its own |
+| The PLC | All three RTU failsafes above |
+
+## Mapping to the five presenter scenarios
+
+| Scenario | How to run it |
+|---|---|
+| 1. Normal operation | Just run it. `python panel.py demand a 500` makes the west sector use more water |
+| 2. Unauthorized control | From another machine, write HR 1025 (`MODE_REQUEST`) = 0 or 2, or HR 1026 (`MANUAL_PUMP`) on the PLC's port. Modbus has no authentication |
+| 3. Misleading display | Write HR 1034 (`VENDOR_TEST`) = 1: Tank A's level and float lamps freeze on the HMI and its LOW alarm is hidden there, while control carries on. The beacon and the tower's float-wired lights still tell the truth |
+| 4. Loss of supervision | Close the HMI. AUTO continues; `panel.py offline 200 on` shows an RTU failsafe |
+| 5. Recovery | `panel.py local on` (remote writes, ACK and RESET are refused), then fix, RESET, `panel.py clear` |
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `tags.py` | Register maps (tag database) for all three Modbus devices, alarm list, default setpoints |
-| `control_logic.py` | The PLC program: one scan = inputs → logic → outputs. No networking, unit-tested |
-| `controller.py` | Runs the scan every 200 ms, polls the field I/O, serves Modbus to the HMI, logs and checks every write |
-| `process_sim.py` | Simulated tank, pump, floats, ultrasonic sensor, panel switches, and the I/O board's failsafe |
-| `hmi.py` + `hmi_static/index.html` | Operator screen: level, pump, mode, alarms with ACK, 10-minute trend, setpoints, event log |
-| `panel.py` | Presenter's command line for the simulator: demand, Local/Remote, Hand-Off-Auto, fault injection |
+| `../plc/water_station.st` | The OpenPLC program |
+| `../plc/modbus_master.json` | OpenPLC v4 Modbus master config for the three RTUs (simulator addresses) |
+| `../plc/TAG_MAP.md` | Every address, alarm bit, setting and default |
+| `tags.py` | The same map for the Python tools |
+| `softplc.py`, `st_interp.py` | Soft PLC for one-PC demos and tests |
+| `process_sim.py` | Water, pump, floats, valves and the three RTUs with their failsafes |
+| `hmi.py`, `hmi_static/index.html` | Operator screen: overview, control, alarms, trend, settings, event log |
+| `panel.py` | Presenter's switches and fault injection |
 | `modbus_image.py` | Thin wrapper so all pymodbus server code lives in one place |
-
-## How the station is controlled
-
-**Normal operation (AUTO).** Pump starts when the level falls to the start setpoint (30 %) and
-stops at the stop setpoint (80 %). The level comes from the ultrasonic sensor (LT-101).
-
-**Two switches on the model's panel** (simulated with `panel.py`):
-
-| Hand-Off-Auto | Local/Remote | Result |
-|---|---|---|
-| OFF | any | Pump cannot run (hard-wired). Mode shows OFF |
-| HAND | any | Pump runs directly, bypassing the controller (hard-wired). Mode shows MANUAL |
-| AUTO | LOCAL | Controller runs automatic level control. The HMI is view-only: its commands are refused |
-| AUTO | REMOTE | Controller follows the HMI's mode: OFF, AUTO or MANUAL (Start/Stop buttons) |
-
-**Interlocks** (force the pump off immediately, in any mode the controller handles):
-high-high level, supply reservoir low (dry-run protection), pump failed to start (latched until
-Reset), and loss of the field I/O.
-
-**Hard-wired backstop.** The high-high float opens a relay in the pump's enable circuit, in series
-with HAND and AUTO. It stops the pump even if the software is wrong or compromised.
-
-**Timers.** Minimum off time (10 s) before a restart and minimum run time (10 s) before an automatic
-stop, to stop the pump short-cycling. Interlocks and operator stops ignore the timers. Fail-to-start
-alarm after 5 s with no run feedback. Uncommanded-run alarm after 5 s of running without a command.
-
-**Level sensor checking.** The controller compares the ultrasonic reading with the float switches.
-A reading out of range, a disagreement for 3 s, or a reading that does not change at all for 15 s
-while pumping raises *Level sensor fault*. The controller then controls on the floats alone
-(start when the low float is dry, stop when the high float is wet) until an operator presses Reset.
-
-**Alarms.** Each alarm is active/cleared and acknowledged/unacknowledged. A new alarm sounds the
-beacon until acknowledged; the HMI shows cleared-but-unacknowledged alarms until ACK.
-
-### Defined behaviour when communications are lost
-
-| What is lost | What happens |
-|---|---|
-| HMI ↔ controller | Controller raises *HMI communications lost* after 5 s without the HMI heartbeat. AUTO carries on unchanged. A remote MANUAL run is dropped back to AUTO, because nobody is watching it. OFF stays OFF. The HMI shows a red "no data" banner and greys out stale values |
-| Controller ↔ field I/O | Controller raises *Field I/O communications lost* after 1 s and treats it as an interlock. The I/O board notices the controller's watchdog stopped changing after 2 s and applies its own failsafe: **local float control** (default) or **pump off** (`process_sim.py --failsafe off`). Valve holds its position, beacon on |
-| Controller crashes | Same as above for the I/O board. The HMI shows "no data from controller" |
-
-### Command checking (good for packet-capture demos)
-
-Every write to the controller is logged (`--log-file` keeps an audit file). While the station is in
-LOCAL, remote writes are refused with Modbus exception 7. Setpoints outside limits, or a start level
-not at least 5 % below the stop level, are refused with exception 3. A plain write of `MODE_REQUEST=0`
-in REMOTE is accepted, which is the point of the "unauthorized control" scenario: Modbus has no
-authentication.
-
-## Mapping to the five presenter scenarios
-
-| Scenario | How to run it with this software |
-|---|---|
-| 1. Normal operation | Just run it. `python panel.py demand 70` makes the town use more water |
-| 2. Unauthorized control | From another machine or script, write holding register 1 (`MODE_REQUEST`) = 0 on port 5020. Pump stops; the HMI event log shows the mode change; the controller log shows the write |
-| 3. Misleading display | Write holding register 10 (`VENDOR_TEST`) = 1 on port 5020: an undocumented "vendor test mode" freezes the level the HMI sees while control carries on with the real level. Compare the screen with the clear tank (or `panel.py status`). Sensor-side versions: `panel.py fault offset -80` or `fault freeze on`; the float cross-check catches those once the level passes a float |
-| 4. Loss of supervision | Close the HMI window. Automatic control continues; the controller raises *HMI communications lost*. `fault io on` shows the I/O board's own failsafe |
-| 5. Recovery | `python panel.py local on` (revoke remote control), then the HMI's commands are refused, Reset/ACK, `panel.py clear`, confirm the tank against the screen |
-
-The vendor test mode is a deliberate, planted weakness for the demo (it matches the scenario
-script's draft). A network man-in-the-middle version of scenario 3 is not built yet.
+| `tests/test_plc_program.py` | Runs the .st program against the simulator |
 
 ## Assumptions to confirm (marked GUESS in the code)
 
-- Tank geometry (sized to the wiring plan's ~15 cm square, ~20 cm tall upper tank and A02YYUW sensor):
-  120 mm of water depth, sensor 40 mm above full; floats at 20 %, 85 % and 95 %.
-- Flows: tank 2.3 L, pump 1.5 L/min, demand up to 2 L/min, 4.5 L of water in the loop
-  (reservoir on the table about 15 cm below the board).
-- Setpoints 30/80 % start/stop, alarms 15/90 %, 10 s minimum run and minimum off times.
-- HAND is hard-wired around the controller (through the HH relay), as on a real motor starter.
-- The I/O board's default failsafe is local float control rather than pump off.
-- ACK and Reset are accepted from the HMI even in LOCAL, because the model has no physical reset button.
-- Field I/O over Modbus TCP. The plan has the ESP32 on USB; Modbus TCP over Wi-Fi/Ethernet keeps
-  the traffic visible to the monitoring station. Modbus RTU over USB would also work with a small change in `controller.py`.
+Pump 1.5 L/min, demand 250 mL/min per sector, no-flow threshold 400 mL/min, 8.9 L in the loop,
+share after 60 s and LOW after 90 s below fill start, 1.2 L flow-mismatch limit, the HMI and vendor
+host addresses, and the RTU failsafe times.
 
 ## Security note
 
-This is deliberately insecure, like the real thing: no authentication on Modbus or the HMI.
-Everything binds to 127.0.0.1 by default. Only use `--host 0.0.0.0` / `--bind 0.0.0.0` on the
-isolated demo network, never on a network connected to the internet.
-
-## Not built yet
-
-Presenter console with one-click scenarios, a man-in-the-middle display attack, a Raspberry Pi GPIO back end for direct I/O (the hardware plan uses a Pi wired straight to the I/O), the substation
-dependency (feeder loss stops the pump), the ESP32 firmware, and an OpenPLC Structured Text version
-of `control_logic.py`.
+Deliberately insecure, like the real thing: no authentication on Modbus or the HMI. Everything
+binds to 127.0.0.1 by default. Use `--host 0.0.0.0` / `--bind 0.0.0.0` only on the isolated
+demo network.

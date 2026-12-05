@@ -1,23 +1,24 @@
-"""Simulated water storage tank: the "physical model" when no hardware is attached.
+"""Simulated three-tank water system (v0.3) with its three RTUs.
 
-It plays two roles:
+Stands in for the physical model and the three ESP32 RTUs:
 
-1. FIELD I/O board (stand-in for the ESP32 on the model), Modbus TCP on
-   port 5021. Exposes float switches, ultrasonic distance, pump feedback and
-   the panel switches; accepts pump / beacon / valve coil writes from the
-   controller. Has its own output watchdog and failsafe.
-2. WORLD server on port 5029 for the presenter: town demand, switch
-   positions, fault injection, and the true tank level (see panel.py).
+  RTU-100 (pump station)  port 5021   reservoir T-100, pump P-101, FT-101, HOA/Local, E-stop
+  RTU-200 (Tank A, west)  port 5022   T-200, XV-201 fill, XV-202 supply, LSL/LSHH floats
+  RTU-300 (Tank B, east)  port 5023   T-300, XV-301 fill, XV-302 supply, LSL/LSHH floats
+  WORLD                   port 5029   presenter knobs and the true levels (see panel.py)
 
-Hard-wired behaviour modelled here (it is wiring, not software):
-  * HOA switch OFF  -> pump cannot run at all.
-  * HOA switch HAND -> pump runs directly, bypassing the controller.
-  * HOA switch AUTO -> the controller's PUMP_RUN coil drives the pump.
-  * The HIGH-HIGH float opens a relay in the pump enable circuit, in series
-    with all of the above, so it stops the pump even in HAND and even if the
-    controller software is wrong or compromised.
+Hard-wired behaviour modelled here, because it is wiring, not software:
+  * K1 chain: E-stop released, board down and LSLL-100 float wet, in series with the pump.
+  * HOA OFF: pump cannot run. HAND: pump runs without the PLC. AUTO: the PLC's coil runs it.
+  * Each LSHH float drops relay K-201/K-301 and cuts its tank's fill-valve coil.
+  * No pump bypass (v0.4): with no fill valve open the pump dead-heads and FT-101 reads 0.
+  * Each tank overflows at 130 mm back to the reservoir. The reservoir has floats only.
 
-Run:  python process_sim.py            (see --help for options)
+RTU firmware behaviour (comms-loss failsafe, v0.3):
+  * RTU-100: pump coil off if the PLC watchdog stops changing for 2 s.
+  * Tank RTUs: fill valve closed after 5 s; supply valve holds its position (fail-last).
+
+Run:  python process_sim.py      (--speed 4 runs the water 4x faster)
 """
 
 from __future__ import annotations
@@ -30,206 +31,243 @@ import random
 import time
 
 from modbus_image import ImageServer, ProcessImage, s16
-from tags import (FIELD_PORT, FLOAT_HH_PCT, FLOAT_HIGH_PCT, FLOAT_LOW_PCT,
-                  N_FIELD, N_WORLD, SENSOR_TO_EMPTY_MM, SENSOR_TO_FULL_MM,
-                  WORLD_PORT, FieldCO, FieldDI, FieldHR, FieldIR, WorldHR,
-                  WorldIR)
+from tags import (N_R100, N_TANK, RES_LSL_MM, RES_LSLL_MM, RES_ML_PER_MM, RTU_PORTS, TANK_HH_MM,
+                  TANK_LSL_MM, TANK_START_MM, TANK_STOP_MM, TANK_ML_PER_MM, TANK_OVERFLOW_MM, WORLD_PORT, R100CO, R100DI, R100IR, TankCO,
+                  TankDI, TankIR)
 
 log = logging.getLogger("sim")
 
-# Physical constants (GUESSES for a small desktop model; adjust to the real parts)
-TANK_ML = 2300.0           # 0-100 %: about 14 x 14 cm inside x 12 cm deep (wiring plan)
-TANK_MAX_PCT = 105.0       # above this the overflow pipe returns water to the reservoir
-PUMP_ML_MIN = 1500.0       # pump delivery against ~35 cm lift (GUESS)
-MAX_DEMAND_ML_MIN = 2000.0 # gravity outflow at 100 % demand with a full tank
-TOTAL_WATER_ML = 4500.0    # water in the closed loop (tank + reservoir on the table)
-RESERVOIR_LOW_ML = 300.0   # below this the reservoir low switch trips
-FLOAT_HYST_PCT = 0.7       # float switch hysteresis
-WATCHDOG_TIMEOUT_S = 2.0   # I/O board failsafe if the controller goes quiet
+# Hydraulics (v0.4 design numbers; GUESSES until the bench test)
+PUMP_DELIVERY_ML_MIN = 1500.0   # throttled delivery with a fill valve open
+SPLIT_A = 0.55                  # share to Tank A when both fill valves are open (uneven on purpose)
+TOTAL_WATER_ML = 8900.0         # in the loop (no line hold-up modelled)
+PUMP_DRY_MM = 25.0              # below this the pump sucks air
+DEMAND_REF_MM = 75.0            # needle valves set at this level
+FLOAT_HYST_MM = 1.0
 
 
-class TankProcess:
-    def __init__(self, failsafe: str, speed: float):
-        self.failsafe = failsafe
+class World:
+    """Presenter knobs (holding registers on port 5029)."""
+    DEMAND_A = 0        # mL/min at 75 mm (needle valve setting)
+    DEMAND_B = 1
+    SEL_LOCAL = 2       # 1 = LOCAL
+    HOA = 3             # 0 OFF, 1 HAND, 2 AUTO
+    ESTOP = 4           # 1 = pressed
+    BOARD_UP = 5        # 1 = board lifted
+    PUMP_FAIL = 6       # 1 = pump will not run
+    LEAK_ML_MIN = 7     # water lost from the reservoir
+    REFILL = 8          # write 1: restore the inventory
+    OFFLINE = 9         # bitmask: 1 RTU-100, 2 RTU-200, 4 RTU-300 stop answering
+    STOP_STUCK_DRY = 10  # bitmask: 2 LSH-201, 4 LSH-301 fill-stop float stuck dry
+    STOP_STUCK_WET = 11  # bitmask: 2 LSH-201, 4 LSH-301 fill-stop float stuck wet
+    SPARE_12 = 12
+    SPARE_13 = 13
+    FILL_STUCK = 14     # bitmask: 2 XV-201, 4 XV-301 will not open
+    LSHH_STUCK = 15     # bitmask: 2 LSHH-201, 4 LSHH-301 stuck dry (backstop fails)
+    N_HR = 16
+    # input registers: true values
+    TRUE_A = 0          # mm x10
+    TRUE_B = 1
+    TRUE_RES = 2
+    OVERFLOWED_ML = 3   # total that has gone down an overflow
+    TOTAL_ML = 4
+    N_IR = 5
+
+
+class Rtu:
+    def __init__(self, site: int, image: ProcessImage, wd_timeout: float):
+        self.site = site
+        self.image = image
+        self.wd_timeout = wd_timeout
+        self.last_wd = None
+        self.last_wd_change = time.monotonic()
+        self.failsafe = False
+        self.hb = 0
+        self.server: ImageServer | None = None
+
+    def watchdog(self, now: float) -> bool:
+        wd = self.image.hr[0]
+        if wd != self.last_wd:
+            self.last_wd, self.last_wd_change = wd, now
+        lost = now - self.last_wd_change > self.wd_timeout
+        if lost != self.failsafe:
+            log.warning("RTU-%d: PLC watchdog %s", self.site, "LOST, failsafe" if lost else "back")
+        self.failsafe = lost
+        return lost
+
+
+class Plant:
+    def __init__(self, speed: float):
         self.speed = speed
-        self.tank_ml = 0.5 * TANK_ML
-        self.reservoir_ml = TOTAL_WATER_ML - self.tank_ml
-        self.floats = {"low": True, "high": False, "hh": False}
-        self.frozen_mm: int | None = None
-        self.last_watchdog = None
-        self.last_watchdog_change = time.monotonic()
-        self.failsafe_active = False
-        self.failsafe_pump = False
-        self.heartbeat = 0
-
-        self.field = ProcessImage(**N_FIELD)
-        self.world = ProcessImage(**N_WORLD)
+        self.a = 70.0                   # tank levels, mm
+        self.b = 70.0
+        self.res = (TOTAL_WATER_ML - (self.a + self.b) * TANK_ML_PER_MM) / RES_ML_PER_MM
+        self.overflowed = 0.0
+        self.lshh_ok = {200: True, 300: True}
+        self.lsll_wet = True
+        self.lsl_wet = True
+        self.floats = {}
+        self.world = ProcessImage(n_co=1, n_di=1, n_hr=World.N_HR, n_ir=World.N_IR)
         w = self.world.hr
-        w[WorldHR.DEMAND_PCT] = 40
-        w[WorldHR.SEL_LOCAL] = 0
-        w[WorldHR.HOA] = 2          # AUTO
-        self.field.co[FieldCO.OUTLET_VALVE] = True
+        w[World.DEMAND_A] = 250
+        w[World.DEMAND_B] = 250
+        w[World.HOA] = 2
+        self.rtus = {100: Rtu(100, ProcessImage(**N_R100), 2.0),
+                     200: Rtu(200, ProcessImage(**N_TANK), 5.0),
+                     300: Rtu(300, ProcessImage(**N_TANK), 5.0)}
+        self.rtus[200].image.co[TankCO.SUPPLY_OPEN] = True
+        self.rtus[300].image.co[TankCO.SUPPLY_OPEN] = True
+        self.pump_running = False
+        self.flow = 0.0
 
-    # ------------------------------------------------------------------
-    def level_pct(self) -> float:
-        return self.tank_ml / TANK_ML * 100.0
+    def refill(self):
+        self.a = self.b = 70.0
+        self.res = (TOTAL_WATER_ML - (self.a + self.b) * TANK_ML_PER_MM) / RES_ML_PER_MM
+        self.overflowed = 0.0
 
-    def _float(self, name: str, trip_pct: float) -> bool:
-        lvl = self.level_pct()
-        was = self.floats[name]
-        wet = lvl >= trip_pct - (FLOAT_HYST_PCT if was else 0.0)
-        self.floats[name] = wet
+    def float_wet(self, key, level: float, at_mm: float) -> bool:
+        """Float switch with 1 mm hysteresis."""
+        was = self.floats.get(key, level >= at_mm)
+        wet = level >= (at_mm - FLOAT_HYST_MM if was else at_mm)
+        self.floats[key] = wet
         return wet
 
-    def step(self, dt_real: float):
+    def step(self, dt_real: float, now: float | None = None):
         dt = dt_real * self.speed
+        now = time.monotonic() if now is None else now
         w = self.world.hr
-        f = self.field
+        if w[World.REFILL]:
+            self.refill()
+            w[World.REFILL] = 0
+        for site, rtu in self.rtus.items():
+            if rtu.server:
+                rtu.server.offline = bool(w[World.OFFLINE] & {100: 1, 200: 2, 300: 4}[site])
 
-        # ---- world-side one-shot actions
-        if w[WorldHR.REFILL]:
-            self.tank_ml = 0.5 * TANK_ML
-            self.reservoir_ml = TOTAL_WATER_ML - self.tank_ml
-            w[WorldHR.REFILL] = 0
+        r100, r200, r300 = (self.rtus[s] for s in (100, 200, 300))
+        # ---- floats and hard-wired chain
+        self.lsll_wet = self.res >= RES_LSLL_MM - (0 if self.lsll_wet else -FLOAT_HYST_MM)
+        self.lsl_wet = self.res >= RES_LSL_MM - (0 if self.lsl_wet else -FLOAT_HYST_MM)
+        estop_ok = not w[World.ESTOP] and not w[World.BOARD_UP]
+        k1 = estop_ok and self.lsll_wet
+        for site, lvl in ((200, self.a), (300, self.b)):
+            stuck = w[World.LSHH_STUCK] & {200: 2, 300: 4}[site]
+            healthy = self.lshh_ok[site]
+            healthy = lvl < TANK_HH_MM - (0 if healthy else FLOAT_HYST_MM)
+            self.lshh_ok[site] = healthy or bool(stuck)
 
-        # ---- I/O board output watchdog
-        wd = f.hr[FieldHR.WATCHDOG]
-        now = time.monotonic()
-        if wd != self.last_watchdog:
-            self.last_watchdog = wd
-            self.last_watchdog_change = now
-        lost = (now - self.last_watchdog_change) > WATCHDOG_TIMEOUT_S
-        if lost and not self.failsafe_active:
-            log.warning("controller watchdog lost: I/O board failsafe '%s'", self.failsafe)
-        if not lost and self.failsafe_active:
-            log.info("controller watchdog restored: outputs back under controller")
-        self.failsafe_active = lost
-
-        # ---- sensors (computed before outputs so float failsafe can use them)
-        low_wet = self._float("low", FLOAT_LOW_PCT)
-        high_wet = self._float("high", FLOAT_HIGH_PCT)
-        hh_wet = self._float("hh", FLOAT_HH_PCT) and not w[WorldHR.FAULT_HH_STUCK]
-
-        # ---- effective outputs
-        if self.failsafe_active:
-            if self.failsafe == "float":
-                # local float control: start when low float dry, stop when high float wet
-                if not low_wet:
-                    self.failsafe_pump = True
-                elif high_wet:
-                    self.failsafe_pump = False
-                ctrl_pump = self.failsafe_pump
-            else:  # "off"
-                ctrl_pump = False
-            beacon = True
-            valve = f.co[FieldCO.OUTLET_VALVE]   # hold last valve position
-        else:
-            ctrl_pump = f.co[FieldCO.PUMP_RUN]
-            beacon = f.co[FieldCO.BEACON]
-            valve = f.co[FieldCO.OUTLET_VALVE]
-            self.failsafe_pump = ctrl_pump
-
-        hoa = w[WorldHR.HOA]
-        hh_relay_ok = not hh_wet
-        pump_demand = (hoa == 1) or (hoa == 2 and ctrl_pump)
-        pump_running = pump_demand and hh_relay_ok and not w[WorldHR.FAULT_PUMP_FAIL]
-        self.beacon = beacon
+        # ---- RTU outputs (with RTU failsafe)
+        pump_coil = r100.image.co[R100CO.P101_RUN] and not r100.watchdog(now)
+        hoa = w[World.HOA]
+        self.pump_running = k1 and not w[World.PUMP_FAIL] and (hoa == 1 or (hoa == 2 and pump_coil))
+        fill = {}
+        supply = {}
+        for site, rtu in ((200, r200), (300, r300)):
+            lost = rtu.watchdog(now)
+            if lost:
+                rtu.image.co[TankCO.FILL_OPEN] = False      # firmware closes the fill valve
+            stuck = w[World.FILL_STUCK] & {200: 2, 300: 4}[site]
+            fill[site] = rtu.image.co[TankCO.FILL_OPEN] and self.lshh_ok[site] and not stuck
+            supply[site] = rtu.image.co[TankCO.SUPPLY_OPEN]
+            if hoa == 1 and k1:
+                fill[site] = self.lshh_ok[site] and not stuck    # K-HAND opens it in hardware
+            fill[site + 1] = (rtu.image.co[TankCO.FILL_OPEN] or (hoa == 1 and k1)) and self.lshh_ok[site]
 
         # ---- hydraulics
-        pump_flow = PUMP_ML_MIN if (pump_running and self.reservoir_ml > 20) else 0.0
-        frac = max(self.tank_ml, 0.0) / TANK_ML
-        demand = w[WorldHR.DEMAND_PCT] / 100.0
-        outflow = MAX_DEMAND_ML_MIN * demand * math.sqrt(frac) if valve else 0.0
-        leak = float(w[WorldHR.LEAK_ML_MIN])
-
-        d_in = pump_flow / 60.0 * dt
-        d_out = min(outflow / 60.0 * dt, self.tank_ml)
-        self.tank_ml += d_in - d_out
-        self.reservoir_ml += d_out - d_in
-        overflow = max(0.0, self.tank_ml - TANK_MAX_PCT / 100.0 * TANK_ML)
-        self.tank_ml -= overflow
-        self.reservoir_ml += overflow
-        self.reservoir_ml = max(0.0, self.reservoir_ml - leak / 60.0 * dt)
-
-        # ---- ultrasonic sensor
-        if w[WorldHR.FAULT_SENSOR_FREEZE] and self.frozen_mm is not None:
-            mm = self.frozen_mm
+        primed = self.res > PUMP_DRY_MM
+        delivered = PUMP_DELIVERY_ML_MIN if (self.pump_running and primed and (fill[200] or fill[300])) else 0.0
+        if fill[200] and fill[300]:
+            to_a, to_b = delivered * SPLIT_A, delivered * (1 - SPLIT_A)
         else:
-            span = SENSOR_TO_EMPTY_MM - SENSOR_TO_FULL_MM
-            mm = SENSOR_TO_EMPTY_MM - frac * span + random.uniform(-1.5, 1.5)
-            mm += s16(w[WorldHR.FAULT_SENSOR_OFFSET])
-            mm = int(round(min(max(mm, 0), 1000)))
-            self.frozen_mm = mm
-        if not w[WorldHR.FAULT_SENSOR_FREEZE]:
-            self.frozen_mm = mm
+            to_a, to_b = (delivered, 0.0) if fill[200] else (0.0, delivered)
+        self.flow = delivered
+        dem_a = w[World.DEMAND_A] * math.sqrt(max(self.a, 0) / DEMAND_REF_MM) if supply[200] else 0.0
+        dem_b = w[World.DEMAND_B] * math.sqrt(max(self.b, 0) / DEMAND_REF_MM) if supply[300] else 0.0
+        k = dt / 60.0
+        da = min(dem_a * k, self.a * TANK_ML_PER_MM)
+        db = min(dem_b * k, self.b * TANK_ML_PER_MM)
+        a_ml = self.a * TANK_ML_PER_MM + to_a * k - da
+        b_ml = self.b * TANK_ML_PER_MM + to_b * k - db
+        res_ml = self.res * RES_ML_PER_MM - (to_a + to_b) * k + da + db
+        for name in ("a", "b"):
+            ml = a_ml if name == "a" else b_ml
+            over = max(0.0, ml - TANK_OVERFLOW_MM * TANK_ML_PER_MM)
+            if over:
+                self.overflowed += over
+                res_ml += over
+                ml -= over
+            setattr(self, name, ml / TANK_ML_PER_MM)
+        res_ml = max(0.0, res_ml - w[World.LEAK_ML_MIN] * k)
+        self.res = res_ml / RES_ML_PER_MM
 
-        # ---- publish field I/O
-        self.heartbeat = (self.heartbeat + 1) & 0xFFFF
-        f.di[FieldDI.FLOAT_LOW_WET] = low_wet
-        f.di[FieldDI.FLOAT_HIGH_WET] = high_wet
-        f.di[FieldDI.FLOAT_HH_WET] = hh_wet
-        f.di[FieldDI.PUMP_RUNNING] = pump_running
-        f.di[FieldDI.SEL_LOCAL] = bool(w[WorldHR.SEL_LOCAL])
-        f.di[FieldDI.HOA_HAND] = hoa == 1
-        f.di[FieldDI.HOA_AUTO] = hoa == 2
-        f.di[FieldDI.RESERVOIR_LOW] = self.reservoir_ml < RESERVOIR_LOW_ML
-        f.di[FieldDI.HH_RELAY_TRIPPED] = not hh_relay_ok
-        f.di[FieldDI.VALVE_OPEN] = bool(valve)
-        f.ir[FieldIR.ULTRASONIC_MM] = mm
-        f.ir[FieldIR.OUTFLOW_ML_MIN] = int(outflow)
-        f.ir[FieldIR.IO_HEARTBEAT] = self.heartbeat
+        # ---- publish RTU-100
+        i = r100.image
+        i.di[R100DI.HAND] = hoa == 1
+        i.di[R100DI.AUTO] = hoa == 2
+        i.di[R100DI.LOCAL] = bool(w[World.SEL_LOCAL])
+        i.di[R100DI.K1_CHAIN_OK] = k1
+        i.di[R100DI.PUMP_RUNNING] = self.pump_running
+        i.di[R100DI.ESTOP_OK] = estop_ok
+        i.di[R100DI.LSL_WET] = self.lsl_wet
+        i.di[R100DI.FD] = fill[201] or fill[301]
+        i.ir[R100IR.FT101_ML_MIN] = int(delivered + random.uniform(-15, 15)) if delivered else 0
+        r100.hb = (r100.hb + 1) % 30000
+        i.ir[R100IR.HEARTBEAT] = r100.hb
+        # ---- publish tank RTUs
+        for site, rtu, lvl, bit in ((200, r200, self.a, 2), (300, r300, self.b, 4)):
+            i = rtu.image
+            i.di[TankDI.LSL_WET] = self.float_wet((site, "lsl"), lvl, TANK_LSL_MM)
+            i.di[TankDI.START_WET] = self.float_wet((site, "start"), lvl, TANK_START_MM)
+            stop = self.float_wet((site, "stop"), lvl, TANK_STOP_MM)
+            if w[World.STOP_STUCK_DRY] & bit:
+                stop = False
+            if w[World.STOP_STUCK_WET] & bit:
+                stop = True
+            i.di[TankDI.STOP_WET] = stop
+            i.di[TankDI.FILL_POWERED] = fill[site + 1]
+            i.di[TankDI.SUPPLY_POWERED] = supply[site]
+            i.di[TankDI.LSHH_HEALTHY] = self.lshh_ok[site]
+            rtu.hb = (rtu.hb + 1) % 30000
+            i.ir[TankIR.HEARTBEAT] = rtu.hb
+        # ---- world
+        wi = self.world.ir
+        wi[World.TRUE_A] = int(self.a * 10)
+        wi[World.TRUE_B] = int(self.b * 10)
+        wi[World.TRUE_RES] = int(self.res * 10)
+        wi[World.OVERFLOWED_ML] = min(int(self.overflowed), 65535)
+        wi[World.TOTAL_ML] = int(a_ml + b_ml + res_ml)
 
-        # ---- publish world
-        self.world.ir[WorldIR.TRUE_LEVEL_X10] = int(round(max(self.level_pct(), 0) * 10))
-        self.world.ir[WorldIR.TANK_ML] = int(self.tank_ml)
-        self.world.ir[WorldIR.RESERVOIR_ML] = int(self.reservoir_ml)
-        self.pump_running = pump_running
 
-
-async def physics_loop(proc: TankProcess, field_srv: ImageServer, period: float):
+async def physics(plant: Plant, period: float):
     last = time.monotonic()
-    last_print = 0.0
+    last_log = 0.0
     while True:
         await asyncio.sleep(period)
         now = time.monotonic()
-        proc.step(now - last)
+        plant.step(now - last)
         last = now
-        field_srv.offline = bool(proc.world.hr[WorldHR.FAULT_IO_OFFLINE])
-        if now - last_print >= 5:
-            last_print = now
-            hoa = ["OFF", "HAND", "AUTO"][min(proc.world.hr[WorldHR.HOA], 2)]
-            log.info("level %5.1f %% | pump %-3s | reservoir %4d mL | HOA %s%s%s",
-                     proc.level_pct(), "ON" if proc.pump_running else "off",
-                     proc.reservoir_ml, hoa,
-                     " | FAILSAFE" if proc.failsafe_active else "",
-                     " | I/O OFFLINE" if field_srv.offline else "")
+        if now - last_log >= 5:
+            last_log = now
+            log.info("A %5.1f mm | B %5.1f mm | reservoir %4.1f mm | pump %-3s | flow %4.0f mL/min",
+                     plant.a, plant.b, plant.res, "ON" if plant.pump_running else "off", plant.flow)
 
 
 async def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--host", default="127.0.0.1", help="bind address (default 127.0.0.1)")
-    ap.add_argument("--field-port", type=int, default=FIELD_PORT)
-    ap.add_argument("--world-port", type=int, default=WORLD_PORT)
-    ap.add_argument("--failsafe", choices=["float", "off"], default="float",
-                    help="I/O board behaviour if the controller goes quiet: "
-                         "'float' = local float-switch control (default), 'off' = pump off")
-    ap.add_argument("--speed", type=float, default=1.0, help="time multiplier for the physics")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--speed", type=float, default=1.0, help="time multiplier for the water")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s", datefmt="%H:%M:%S")
-    logging.getLogger("pymodbus").setLevel(logging.ERROR)
-
-    proc = TankProcess(args.failsafe, args.speed)
-
-    def world_write(table, addr, values):
-        log.info("presenter set world %s[%d] = %s", table, addr, values)
-        return None
-
-    field_srv = ImageServer(proc.field, args.host, args.field_port, name="field I/O")
-    world_srv = ImageServer(proc.world, args.host, args.world_port, on_write=world_write, name="world")
-    log.info("field I/O on %s:%d, world on %s:%d, failsafe=%s",
-             args.host, args.field_port, args.host, args.world_port, args.failsafe)
-    await asyncio.gather(field_srv.serve_forever(), world_srv.serve_forever(),
-                         physics_loop(proc, field_srv, 0.1))
+    logging.getLogger("pymodbus").setLevel(logging.CRITICAL)
+    plant = Plant(args.speed)
+    servers = []
+    for site, rtu in plant.rtus.items():
+        rtu.server = ImageServer(rtu.image, args.host, RTU_PORTS[site], name=f"RTU-{site}")
+        servers.append(rtu.server)
+    world = ImageServer(plant.world, args.host, WORLD_PORT, name="world",
+                        on_write=lambda t, a, v: log.info("presenter set world %s[%d] = %s", t, a, v))
+    servers.append(world)
+    log.info("RTUs on %s ports %s, world on %d", args.host, list(RTU_PORTS.values()), WORLD_PORT)
+    await asyncio.gather(*(s.serve_forever() for s in servers), physics(plant, 0.1))
 
 
 if __name__ == "__main__":

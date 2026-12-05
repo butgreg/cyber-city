@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Water Station HMI</title>
+<title>Cyber City Water System HMI</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 /* High-performance HMI style: grey and calm when normal, colour only for abnormal. */
@@ -10,26 +10,24 @@
 --water:#5b84b1;--run:#2f6f3e;--alarm:#c62828;--warn:#e0a100;--off:#8a8f94;}
 *{box-sizing:border-box}
 body{margin:0;font:14px/1.35 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
-header{display:flex;align-items:center;gap:16px;padding:8px 16px;background:#c4c5c1;border-bottom:1px solid var(--line)}
+header{display:flex;align-items:center;gap:14px;padding:8px 16px;background:#c4c5c1;border-bottom:1px solid var(--line)}
 header h1{font-size:18px;margin:0;font-weight:600}
 .pill{padding:2px 10px;border-radius:10px;font-weight:600;font-size:12px;border:1px solid var(--line);background:var(--panel)}
 .pill.bad{background:var(--alarm);color:#fff;border-color:var(--alarm)}
 .pill.info{background:var(--warn);color:#000;border-color:var(--warn)}
 .spacer{flex:1}
 #banner{display:none;padding:10px 16px;font-weight:700;color:#fff;background:var(--alarm);font-size:16px}
-main{display:grid;grid-template-columns:330px 1fr 1fr;gap:12px;padding:12px}
+main{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;padding:12px}
 section{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:10px 12px}
 section h2{font-size:13px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-.big{font-size:40px;font-weight:600;font-variant-numeric:tabular-nums}
-.unit{font-size:18px;color:var(--muted)}
-.row{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dotted #c9cbc7}
+.row{display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px dotted #c9cbc7;gap:8px}
 .row:last-child{border-bottom:0}
 .val{font-weight:600;font-variant-numeric:tabular-nums}
-button{font:inherit;padding:6px 12px;border:1px solid #7d8187;background:#f7f7f5;border-radius:3px;cursor:pointer;min-width:70px}
+button{font:inherit;padding:4px 10px;border:1px solid #7d8187;background:#f7f7f5;border-radius:3px;cursor:pointer;min-width:54px}
 button:hover{background:#fff}
 button.sel{background:#3d4a57;color:#fff;border-color:#3d4a57}
 button:disabled{opacity:.45;cursor:not-allowed}
-.btns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px}
 table{width:100%;border-collapse:collapse}
 td,th{text-align:left;padding:4px 6px;border-bottom:1px solid #d3d5d1;font-size:13px}
 tr.unack td{font-weight:700}
@@ -37,195 +35,219 @@ tr.alm-active td:first-child{border-left:5px solid var(--alarm)}
 tr.alm-rtn td:first-child{border-left:5px solid var(--off)}
 .blink{animation:blink 1s steps(2,start) infinite}
 @keyframes blink{to{visibility:hidden}}
-canvas{width:100%;height:220px;background:#f4f4f2;border:1px solid var(--line)}
-.events{max-height:200px;overflow:auto;font-size:12px}
+canvas{width:100%;height:200px;background:#f4f4f2;border:1px solid var(--line)}
+.events{max-height:190px;overflow:auto;font-size:12px}
 .events div{padding:2px 0;border-bottom:1px dotted #cfd1cd}
-.k{display:inline-block;min-width:72px;font-weight:600;color:var(--muted)}
+.k{display:inline-block;min-width:70px;font-weight:600;color:var(--muted)}
 .k.ALARM,.k.REFUSED,.k.COMMS{color:var(--alarm)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
-.grid2 label{display:flex;justify-content:space-between;align-items:center;gap:6px}
-.grid2 input{width:70px;font:inherit;padding:3px}
-#msg{min-height:18px;color:var(--alarm);font-weight:600;margin-top:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+.grid2 label{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px}
+.grid2 input{width:64px;font:inherit;padding:2px}
+#msg{min-height:18px;color:var(--alarm);font-weight:600;margin-top:4px}
 .stale .live{opacity:.35}
 .note{color:var(--muted);font-size:12px}
-.span2{grid-column:span 2}
-@media (max-width:1100px){main{grid-template-columns:1fr}.span2{grid-column:auto}}
+.wide{grid-column:span 2}
+svg text{font-family:"Segoe UI",system-ui,sans-serif}
+@media (max-width:1200px){main{grid-template-columns:1fr}.wide{grid-column:auto}}
 </style>
 </head>
 <body>
 <header>
-  <h1>Cyber City Water Station &middot; Storage Tank T-101</h1>
+  <h1>Cyber City Water System</h1>
   <span id="commsPill" class="pill">CONNECTING</span>
   <span id="ctrlPill" class="pill">REMOTE</span>
+  <span id="hoaPill" class="pill">HOA</span>
+  <span id="beaconPill" class="pill">BEACON</span>
   <span class="spacer"></span>
-  <span class="note">Controller heartbeat <span id="hb">-</span></span>
+  <span class="note">PLC heartbeat <span id="hb">-</span></span>
   <span id="clock" class="val"></span>
 </header>
 <div id="banner"></div>
-<main id="root">
-  <!-- Column 1: process graphic -->
-  <section class="live">
-    <h2>Tank level</h2>
-    <div><span id="level" class="big">--.-</span><span class="unit"> %</span></div>
-    <div class="note" id="levelSrc">&nbsp;</div>
-    <svg id="tank" viewBox="0 0 300 330" width="100%">
-      <!-- tank -->
-      <rect x="70" y="20" width="120" height="240" fill="#f7f7f5" stroke="#555" stroke-width="2"/>
-      <rect id="water" x="72" y="258" width="116" height="0" fill="var(--water)"/>
-      <g id="spMarks" font-size="10" fill="#444"></g>
-      <!-- floats -->
-      <g font-size="10">
-        <circle id="fHH" cx="60" cy="0" r="5" stroke="#444"/><text id="tHH" x="8" y="0">HH</text>
-        <circle id="fHI" cx="60" cy="0" r="5" stroke="#444"/><text id="tHI" x="8" y="0">HIGH</text>
-        <circle id="fLO" cx="60" cy="0" r="5" stroke="#444"/><text id="tLO" x="8" y="0">LOW</text>
-      </g>
-      <!-- pump -->
-      <line x1="130" y1="300" x2="130" y2="260" stroke="#555" stroke-width="3"/>
-      <circle id="pump" cx="100" cy="300" r="18" fill="#fff" stroke="#333" stroke-width="2"/>
-      <polygon id="pumpTri" points="92,290 92,310 114,300" fill="#333"/>
-      <line x1="118" y1="300" x2="130" y2="300" stroke="#555" stroke-width="3"/>
-      <text x="100" y="328" font-size="11" text-anchor="middle">P-101</text>
-      <!-- outlet valve to town -->
-      <line x1="190" y1="250" x2="280" y2="250" stroke="#555" stroke-width="3"/>
-      <polygon id="valve" points="222,240 222,260 248,240 248,260" fill="#fff" stroke="#333" stroke-width="2"/>
-      <text x="235" y="275" font-size="11" text-anchor="middle">XV-102 to town</text>
-    </svg>
-    <div class="row"><span>Pump P-101</span><span id="pumpState" class="val">-</span></div>
-    <div class="row"><span>Town valve XV-102</span><span id="valveState" class="val">-</span></div>
-    <div class="row"><span>Town demand flow</span><span id="outflow" class="val">-</span></div>
-    <div class="row"><span>Ultrasonic raw</span><span id="mm" class="val">-</span></div>
+<main>
+  <section class="live" style="grid-row:span 2">
+    <h2>System overview</h2>
+    <svg id="ov" viewBox="0 0 840 380" width="100%"></svg>
+    <div class="grid2" style="margin-top:6px">
+      <div class="row"><span>Pump P-101</span><span id="pumpState" class="val">-</span></div>
+      <div class="row"><span>Delivered flow FT-101</span><span id="flow" class="val">-</span></div>
+      <div class="row"><span>Filling</span><span id="filling" class="val">-</span></div>
+      <div class="row"><span>Stored in the towers (est.)</span><span id="inv" class="val">-</span></div>
+      <div class="row"><span>Pump held off by</span><span id="ilk" class="val">-</span></div>
+      <div class="row"><span>Starts / run time</span><span id="stats" class="val">-</span></div>
+    </div>
   </section>
 
-  <!-- Column 2: control -->
   <section class="live">
     <h2>Control</h2>
     <div class="row"><span>Active mode</span><span id="mode" class="val">-</span></div>
     <div class="row"><span>Control location</span><span id="loc" class="val">-</span></div>
     <div class="note" id="locNote"></div>
-    <div class="btns">
-      <button data-mode="OFF">Off</button><button data-mode="AUTO">Auto</button><button data-mode="MANUAL">Manual</button>
-    </div>
-    <div class="row"><span>Manual pump</span><span>
-      <button id="pStart">Start</button> <button id="pStop">Stop</button></span></div>
-    <div class="row"><span>Town supply valve</span><span>
-      <button id="vOpen">Open</button> <button id="vClose">Close</button></span></div>
-    <div class="row"><span>Pump held off by</span><span id="ilk" class="val">-</span></div>
-    <div class="row"><span>Timer remaining</span><span id="timer" class="val">-</span></div>
-    <div class="row"><span>Pump starts / run time</span><span id="stats" class="val">-</span></div>
-    <h2 style="margin-top:14px">Setpoints</h2>
-    <div class="grid2" id="spForm">
-      <label>Pump start % <input id="sp_start" type="number" step="0.5"></label>
-      <label>Pump stop % <input id="sp_stop" type="number" step="0.5"></label>
-      <label>High alarm % <input id="sp_hi" type="number" step="0.5"></label>
-      <label>Low alarm % <input id="sp_lo" type="number" step="0.5"></label>
-      <label>Min run s <input id="sp_min_run" type="number"></label>
-      <label>Min off s <input id="sp_min_off" type="number"></label>
-    </div>
-    <div class="btns"><button id="spApply">Apply</button><button id="spRevert">Revert</button></div>
+    <div class="btns"><button data-mode="OFF">Off</button><button data-mode="AUTO">Auto</button><button data-mode="MANUAL">Manual</button></div>
+    <div class="row"><span>Fill priority</span><span><button data-pri="A">Tank A</button> <button data-pri="B">Tank B</button></span></div>
+    <div class="row"><span>Auto fill Tank A / B</span><span><button id="enA">A</button> <button id="enB">B</button></span></div>
+    <div class="row"><span>Sector supply A / B</span><span><button id="supA">A</button> <button id="supB">B</button></span></div>
+    <h2 style="margin-top:12px">Manual (Remote Manual only)</h2>
+    <div class="row"><span>Fill valve XV-201 / XV-301</span><span><button id="mfA">A</button> <button id="mfB">B</button></span></div>
+    <div class="row"><span>Pump P-101</span><span><button id="mp">Run</button></span></div>
+    <div class="note">The pump starts only once a fill valve has been open for 1 s.</div>
     <div id="msg"></div>
   </section>
 
-  <!-- Column 3: alarms -->
   <section class="live">
     <h2>Alarms</h2>
     <div class="btns"><button id="ack">Acknowledge</button><button id="reset">Reset trips</button></div>
-    <table><thead><tr><th>Alarm</th><th>State</th></tr></thead><tbody id="alarms"></tbody></table>
-    <h2 style="margin-top:14px">Event log (this screen)</h2>
-    <div class="events" id="events"></div>
+    <table><tbody id="alarms"></tbody></table>
   </section>
 
-  <!-- Trend across two columns -->
-  <section class="live span2" style="grid-column:2 / span 2">
-    <h2>Trend: level (line) and pump running (band), last 10 minutes</h2>
-    <canvas id="trend" width="900" height="220"></canvas>
+  <section class="live wide">
+    <h2>Trend: Tank A and Tank B level step (floats), pump running (shaded), last 15 minutes</h2>
+    <canvas id="trend" width="900" height="200"></canvas>
+  </section>
+
+  <section class="live">
+    <h2>Settings (fill start 60 mm and stop 103 mm are float positions)</h2>
+    <div class="grid2" id="sp"></div>
+    <div class="btns"><button id="spApply">Apply</button><button id="spRevert">Revert</button></div>
+  </section>
+
+  <section class="live wide">
+    <h2>Event log (this screen)</h2>
+    <div class="events" id="events"></div>
   </section>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
 let S = {}, spDirty = false;
+const SP = [["min_run","Min run s"],["min_off","Min off s"],["max_fill","Max fill before swap s"],
+  ["no_flow","No-flow trip mL/min"],["share_s","Share after waiting s"],["low_s","Low alarm after s"]];
+$("sp").innerHTML = SP.map(([k, n]) => `<label>${n} <input id="sp_${k}" type="number"></label>`).join("");
+SP.forEach(([k]) => $("sp_" + k).oninput = () => spDirty = true);
 
 async function cmd(body) {
   $("msg").textContent = "";
   try {
     const r = await fetch("/api/cmd", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
     const j = await r.json();
-    if (!j.ok) $("msg").textContent = "Command not accepted: " + j.error;
+    if (!j.ok) $("msg").textContent = "Not done: " + j.error;
   } catch (e) { $("msg").textContent = "HMI server unreachable"; }
   refresh();
 }
 document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => cmd({cmd: "mode", value: b.dataset.mode}));
-$("pStart").onclick = () => cmd({cmd: "pump", value: true});
-$("pStop").onclick = () => cmd({cmd: "pump", value: false});
-$("vOpen").onclick = () => cmd({cmd: "valve", value: true});
-$("vClose").onclick = () => cmd({cmd: "valve", value: false});
+document.querySelectorAll("[data-pri]").forEach(b => b.onclick = () => cmd({cmd: "priority", value: b.dataset.pri}));
+$("enA").onclick = () => cmd({cmd: "fill_enable_a", value: !S.A.fill_enabled});
+$("enB").onclick = () => cmd({cmd: "fill_enable_b", value: !S.B.fill_enabled});
+$("supA").onclick = () => cmd({cmd: "supply_a", value: !S.A.supply_request});
+$("supB").onclick = () => cmd({cmd: "supply_b", value: !S.B.supply_request});
+$("mfA").onclick = () => cmd({cmd: "manual_fill_a", value: !S.manual.fill_a});
+$("mfB").onclick = () => cmd({cmd: "manual_fill_b", value: !S.manual.fill_b});
+$("mp").onclick = () => cmd({cmd: "manual_pump", value: !S.manual.pump});
 $("ack").onclick = () => cmd({cmd: "ack"});
 $("reset").onclick = () => cmd({cmd: "reset"});
-const spIds = ["start", "stop", "hi", "lo", "min_run", "min_off"];
-spIds.forEach(k => $("sp_" + k).oninput = () => spDirty = true);
 $("spRevert").onclick = () => { spDirty = false; fillSp(); };
-$("spApply").onclick = () => {
-  const v = {}; spIds.forEach(k => v[k] = Number($("sp_" + k).value));
-  spDirty = false; cmd({cmd: "setpoints", value: v});
-};
-function fillSp() { if (!S.setpoints || spDirty) return; spIds.forEach(k => $("sp_" + k).value = S.setpoints[k]); }
+$("spApply").onclick = () => { const v = {}; SP.forEach(([k]) => v[k] = Number($("sp_" + k).value)); spDirty = false; cmd({cmd: "setpoints", value: v}); };
+function fillSp() { if (!S.setpoints || spDirty) return; SP.forEach(([k]) => $("sp_" + k).value = S.setpoints[k]); }
 
-function y(pct) { return 258 - Math.max(0, Math.min(105, pct)) / 100 * 236; }
+function tte(s) { if (s >= 32767) return "-"; return s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`; }
+
+// ---- overview drawing
+function tankSvg(x, name, t, tag) {
+  const top = 80, h = 190, max = 130, Y = mm => top + h - Math.max(0, Math.min(max, mm)) / max * h;
+  const bands = [[0, 17], [17, 60], [60, 103], [103, 119], [119, 130]];
+  const bad = !t.comms;
+  let g = `<text x="${x + 92}" y="${top + 127}" font-size="13" font-weight="600">${name}</text>`;
+  g += `<rect x="${x + 10}" y="${Y(41)}" width="70" height="${Y(17) - Y(41)}" fill="#e9e3cf"/>`;   // fire reserve
+  g += `<rect x="${x + 10}" y="${Y(17)}" width="70" height="${Y(0) - Y(17)}" fill="#efd9d6"/>`;    // emergency
+  // the floats only say which band the water is in: fill the band solid up to its floor, hatch the band itself
+  const [lo, hi] = bands[t.band] || [0, 0];
+  const col = bad ? "#b9c3cf" : "var(--water)";
+  g += `<rect x="${x + 10}" y="${Y(lo)}" width="70" height="${top + h - Y(lo)}" fill="${col}" opacity=".9"/>`;
+  g += `<rect x="${x + 10}" y="${Y(hi)}" width="70" height="${Y(lo) - Y(hi)}" fill="${col}" opacity=".35"/>`;
+  g += `<rect x="${x + 10}" y="${top}" width="70" height="${h}" fill="none" stroke="#444" stroke-width="2"/>`;
+  // float switches: filled dot = wet
+  [[119, "LSHH", !t.lshh_ok], [103, "LSH stop", t.stop_wet], [60, "LSL start", t.start_wet], [17, "LSL lights", t.lsl_wet]]
+    .forEach(([v, n, wet]) => g += `<circle cx="${x + 84}" cy="${Y(v)}" r="4" fill="${wet ? (v === 119 ? "var(--alarm)" : "#1f4f80") : "#fff"}" stroke="#333"/>` +
+      `<text x="${x + 91}" y="${Y(v) + 3}" font-size="10" fill="#555">${n} ${v}</text>`);
+  g += `<text x="${x + 92}" y="${top + 143}" font-size="11">${bad ? "no data" : t.band_text}</text>`;
+  if (t.float_fault) g += `<text x="${x + 45}" y="${top + 14}" text-anchor="middle" font-size="10" fill="var(--alarm)">FLOATS DISAGREE</text>`;
+  // fill valve at the top, supply valve at the bottom
+  g += `<path d="M ${x + 45} 22 L ${x + 45} ${top}" stroke="#666" stroke-width="3"/>`;
+  g += valve(x + 45, top - 26, t.fill_powered, `${tag}01`, true);
+  g += valve(x + 45, top + h + 24, t.supply_powered, `${tag}02`, false);
+  g += `<circle cx="${x + 45}" cy="${top + h + 60}" r="9" fill="${t.lights ? "#f4d35e" : "#555"}" stroke="#333"/>`;
+  g += `<text x="${x + 45}" y="${top + h + 84}" text-anchor="middle" font-size="11">${t.lights ? "sector lights on" : "SECTOR DARK"}</text>`;
+  return g;
+}
+function valve(cx, cy, open, tag, horizontalLabelUp) {
+  return `<polygon points="${cx - 12},${cy - 8} ${cx - 12},${cy + 8} ${cx + 12},${cy - 8} ${cx + 12},${cy + 8}" fill="${open ? "var(--run)" : "#fff"}" stroke="#333" stroke-width="1.5"/>` +
+    `<text x="${cx + 16}" y="${cy + 4}" font-size="10">XV-${tag}</text>`;
+}
+function drawOverview() {
+  const A = S.A, B = S.B;
+  let g = "";
+  // reservoir: floats only (LSL-100 38 mm alarm, LSLL-100 32 mm hard trip)
+  const rx = 40, ry = 300, rw = 200, rh = 60;
+  const resH = {"OK": 40, "LOW": 22, "LOW-LOW": 10, "unknown": 0}[S.reservoir] || 0;
+  const resCol = S.reservoir === "OK" ? "var(--water)" : S.reservoir === "unknown" ? "#b9c3cf" : "var(--alarm)";
+  g += `<rect x="${rx}" y="${ry + rh - resH}" width="${rw}" height="${resH}" fill="${resCol}" opacity=".8"/>`;
+  g += `<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="none" stroke="#444" stroke-width="2"/>`;
+  g += `<text x="${rx + rw / 2}" y="${ry - 8}" text-anchor="middle" font-size="12" font-weight="600">Reservoir T-100: ${S.reservoir}</text>`;
+  // pump and fill main
+  const pumpCol = S.pump_state === "TRIPPED" ? "var(--alarm)" : S.pump_running ? "var(--run)" : "#fff";
+  g += `<path d="M 280 330 L 280 22 L 645 22" fill="none" stroke="#666" stroke-width="3"/>`;
+  g += `<circle cx="280" cy="330" r="16" fill="${pumpCol}" stroke="#333" stroke-width="2"/>`;
+  g += `<polygon points="273,321 273,339 291,330" fill="${S.pump_running ? "#fff" : "#333"}"/>`;
+  g += `<text x="280" y="362" text-anchor="middle" font-size="11">P-101 ${S.flow} mL/min</text>`;
+  g += `<text x="420" y="16" font-size="10" fill="#555">fill main over the railroad</text>`;
+  g += tankSvg(330, "Tank A (west)", A, "2");
+  g += tankSvg(600, "Tank B (east)", B, "3");
+  $("ov").innerHTML = g;
+}
 
 function render() {
   const ok = S.connected;
   document.body.classList.toggle("stale", !ok);
-  $("commsPill").textContent = ok ? "CONTROLLER OK" : "CONTROLLER COMMS LOST";
+  $("commsPill").textContent = ok ? "PLC OK" : "PLC COMMS LOST";
   $("commsPill").className = "pill" + (ok ? "" : " bad");
   const ban = $("banner");
-  if (!ok) { ban.style.display = "block"; ban.textContent = "NO DATA FROM CONTROLLER" + (S.stale_s != null ? ` for ${S.stale_s} s: values shown are stale` : ""); }
-  else if (!S.io_ok) { ban.style.display = "block"; ban.textContent = "CONTROLLER HAS LOST THE FIELD I/O: level and pump status are not live"; }
+  const lost = ok ? ["rtu100", "A", "B"].filter(k => k === "rtu100" ? !S.rtu100 : !S[k].comms) : [];
+  if (!ok) { ban.style.display = "block"; ban.textContent = "NO DATA FROM THE PLC" + (S.stale_s != null ? ` for ${S.stale_s} s: values shown are stale` : ""); }
+  else if (lost.length) { ban.style.display = "block"; ban.textContent = "PLC HAS LOST: " + lost.map(k => k === "rtu100" ? "pump station RTU-100" : `Tank ${k} RTU`).join(", ") + ". Those values are not live."; }
   else ban.style.display = "none";
   $("clock").textContent = new Date().toLocaleTimeString();
-  if (S.level === undefined) return;
-
-  $("hb").textContent = S.controller_heartbeat;
-  $("level").textContent = S.level.toFixed(1);
-  $("levelSrc").textContent = S.level_source === "floats" ? "Level from float switches (sensor fault): approximate" : "Ultrasonic level transmitter LT-101";
-  const wy = y(S.level);
-  $("water").setAttribute("y", wy); $("water").setAttribute("height", 258 - wy);
-  // setpoint marks
-  const sp = S.setpoints, marks = [["Stop", sp.stop], ["Start", sp.start], ["Hi alm", sp.hi], ["Lo alm", sp.lo]];
-  $("spMarks").innerHTML = marks.map(([n, v]) => `<line x1="190" x2="200" y1="${y(v)}" y2="${y(v)}" stroke="#333"/><text x="204" y="${y(v) + 3}">${n} ${v}%</text>`).join("");
-  // floats (filled = wet)
-  [["HH", 95, S.floats.hh], ["HI", 85, S.floats.high], ["LO", 20, S.floats.low]].forEach(([id, p, wet]) => {
-    $("f" + id).setAttribute("cy", y(p)); $("t" + id).setAttribute("y", y(p) + 3);
-    $("f" + id).setAttribute("fill", wet ? (id === "HH" ? "var(--alarm)" : "var(--water)") : "#fff");
-  });
-  const run = S.pump_running, failed = S.pump_state === "FAILED";
-  $("pump").setAttribute("fill", failed ? "var(--alarm)" : run ? "var(--run)" : "#fff");
-  $("pumpTri").setAttribute("fill", run || failed ? "#fff" : "#333");
-  $("pumpState").textContent = S.pump_state + (S.pump_cmd && !run ? " (commanded)" : "");
-  $("valve").setAttribute("fill", S.valve_open ? "var(--run)" : "#fff");
-  $("valveState").textContent = S.valve_open ? "OPEN" : "CLOSED";
-  $("outflow").textContent = S.outflow + " mL/min";
-  $("mm").textContent = S.ultrasonic_mm + " mm";
-
+  if (S.A === undefined) return;
+  $("hb").textContent = S.plc_heartbeat;
+  drawOverview();
+  $("pumpState").textContent = S.pump_state + (S.pump_cmd && !S.pump_running ? " (commanded)" : "");
+  $("flow").textContent = S.flow + " mL/min";
+  $("filling").textContent = ({0: "none", 1: "Tank A", 2: "Tank B", 3: "both (sharing)"})[S.fill_target] + (S.fill_time ? ` for ${S.fill_time} s` : "");
+  $("inv").textContent = (S.stored / 1000).toFixed(2) + " L";
+  $("ilk").textContent = S.interlocks.length ? S.interlocks.join(", ") : "none";
+  $("stats").textContent = `${S.starts} / ${S.run_min} min`;
   $("mode").textContent = S.mode + (S.mode !== S.mode_request && !S.local ? ` (requested ${S.mode_request})` : "");
   $("loc").textContent = S.local ? "LOCAL (panel)" : "REMOTE (this HMI)";
   $("ctrlPill").textContent = S.local ? "LOCAL CONTROL" : "REMOTE";
   $("ctrlPill").className = "pill" + (S.local ? " info" : "");
-  $("locNote").textContent = S.local ? "The panel switches are in charge. Commands from this screen will be refused." : "";
-  document.querySelectorAll("[data-mode]").forEach(b => { b.classList.toggle("sel", b.dataset.mode === S.mode); b.disabled = S.local || !ok; });
-  const manual = S.mode === "MANUAL" && !S.local;
-  $("pStart").disabled = !manual || !ok; $("pStop").disabled = !manual || !ok;
-  $("pStart").classList.toggle("sel", manual && S.manual_run);
-  ["vOpen", "vClose", "spApply"].forEach(id => $(id).disabled = S.local || !ok);
-  $("vOpen").classList.toggle("sel", S.valve_request); $("vClose").classList.toggle("sel", !S.valve_request);
-  $("ilk").textContent = S.interlocks.length ? S.interlocks.join(", ") : "none";
-  $("timer").textContent = S.timer_s ? S.timer_s + " s" : "-";
-  $("stats").textContent = `${S.starts} / ${Math.floor(S.run_s / 60)} min ${S.run_s % 60} s`;
+  $("hoaPill").textContent = "HOA " + S.hoa + (S.estop_ok ? "" : " | E-STOP");
+  $("hoaPill").className = "pill" + (S.hoa !== "AUTO" || !S.estop_ok ? " info" : "");
+  $("beaconPill").textContent = S.beacon ? (S.horn ? "BEACON + HORN" : "BEACON ON") : "BEACON OFF";
+  $("beaconPill").className = "pill" + (S.beacon ? " bad" : "");
+  $("locNote").textContent = S.local ? "The panel is in charge. The PLC will put back anything changed from this screen." : "";
+  const dis = S.local || !ok;
+  document.querySelectorAll("[data-mode]").forEach(b => { b.classList.toggle("sel", b.dataset.mode === S.mode); b.disabled = dis; });
+  document.querySelectorAll("[data-pri]").forEach(b => { b.classList.toggle("sel", (b.dataset.pri === "A" ? 1 : 2) === S.priority); b.disabled = dis; });
+  [["enA", S.A.fill_enabled], ["enB", S.B.fill_enabled], ["supA", S.A.supply_request], ["supB", S.B.supply_request]]
+    .forEach(([id, on]) => { $(id).classList.toggle("sel", on); $(id).disabled = dis; });
+  const man = S.mode === "MANUAL" && !S.local && S.hoa === "AUTO";
+  [["mfA", S.manual.fill_a], ["mfB", S.manual.fill_b], ["mp", S.manual.pump]]
+    .forEach(([id, on]) => { $(id).classList.toggle("sel", on); $(id).disabled = !man || !ok; });
+  $("spApply").disabled = dis;
   fillSp();
-
   $("alarms").innerHTML = S.alarms.length ? S.alarms.map(a =>
     `<tr class="${a.active ? "alm-active" : "alm-rtn"} ${a.unacked ? "unack" : ""}"><td>${a.text}</td>
-     <td class="${a.unacked && a.active ? "blink" : ""}">${a.active ? "ACTIVE" : "Cleared"}${a.unacked ? ", unacknowledged" : ""}</td></tr>`).join("")
-    : `<tr><td colspan="2" class="note">No alarms</td></tr>`;
+     <td class="${a.unacked && a.active ? "blink" : ""}">${a.active ? "ACTIVE" : "Cleared"}${a.unacked ? ", unack" : ""}</td></tr>`).join("")
+    : `<tr><td class="note">No alarms</td></tr>`;
+  $("alarms").innerHTML += `<tr><td colspan="2" class="note">Time to emergency floor: Tank A ${tte(S.A.tte)}, Tank B ${tte(S.B.tte)} (demand ${S.A.demand} / ${S.B.demand} mL/min)</td></tr>`;
   $("events").innerHTML = (S.events || []).map(e =>
     `<div><span class="note">${new Date(e.t * 1000).toLocaleTimeString()}</span> <span class="k ${e.kind}">${e.kind}</span> ${e.text}</div>`).join("");
   drawTrend();
@@ -235,24 +257,24 @@ function drawTrend() {
   const c = $("trend"), r = c.getBoundingClientRect();
   c.width = r.width * devicePixelRatio; c.height = r.height * devicePixelRatio;
   const g = c.getContext("2d"); g.scale(devicePixelRatio, devicePixelRatio);
-  const W = r.width, H = r.height, L = 36, R = 8, T = 8, B = 20;
-  const now = Date.now() / 1000, span = 600;
-  const X = t => L + (t - (now - span)) / span * (W - L - R), Y = p => T + (1 - p / 110) * (H - T - B);
+  const W = r.width, H = r.height, L = 40, R = 90, T = 8, B = 20, span = 900, now = Date.now() / 1000;
+  const X = t => L + (t - (now - span)) / span * (W - L - R), Y = v => T + (1 - (v + .5) / 5) * (H - T - B);
   g.font = "11px Segoe UI, sans-serif"; g.fillStyle = "#5b6168"; g.strokeStyle = "#d3d5d1";
-  for (let p = 0; p <= 100; p += 20) { g.beginPath(); g.moveTo(L, Y(p)); g.lineTo(W - R, Y(p)); g.stroke(); g.fillText(p + "%", 4, Y(p) + 4); }
-  for (let m = 0; m <= 10; m += 2) g.fillText(m ? `-${m} min` : "now", X(now - m * 60) - (m ? 18 : 22), H - 5);
+  ["<17", "17-60", "60-103", "103-119", "HH"].forEach((n, v) => { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - R, Y(v)); g.stroke(); g.fillText(n, 2, Y(v) + 4); });
+  for (let m = 0; m <= 15; m += 5) g.fillText(m ? `-${m} min` : "now", X(now - m * 60) - (m ? 18 : 22), H - 5);
   const tr = S.trend || [];
-  g.fillStyle = "rgba(47,111,62,.18)";
-  for (let i = 1; i < tr.length; i++) if (tr[i - 1][2]) g.fillRect(X(tr[i - 1][0]), T, X(tr[i][0]) - X(tr[i - 1][0]) + 0.5, H - T - B);
-  if (S.setpoints) [[S.setpoints.start, "#8a8f94"], [S.setpoints.stop, "#8a8f94"], [S.setpoints.hi, "#e0a100"], [S.setpoints.lo, "#e0a100"]].forEach(([v, col]) => {
-    g.setLineDash([4, 4]); g.strokeStyle = col; g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - R, Y(v)); g.stroke(); });
-  g.setLineDash([]); g.strokeStyle = "#1f4f80"; g.lineWidth = 2; g.beginPath();
-  tr.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))); g.stroke();
+  g.fillStyle = "rgba(47,111,62,.15)";
+  for (let i = 1; i < tr.length; i++) if (tr[i - 1][4]) g.fillRect(X(tr[i - 1][0]), T, X(tr[i][0]) - X(tr[i - 1][0]) + .5, H - T - B);
+  [[1, "#1f4f80", "Tank A", -.08], [2, "#8a4f9e", "Tank B", .08]].forEach(([k, col, name, off], i) => {
+    g.strokeStyle = col; g.lineWidth = 2; g.beginPath();
+    tr.forEach((p, j) => { const y = Y(p[k] + off); if (!j) g.moveTo(X(p[0]), y); else { g.lineTo(X(p[0]), Y(tr[j - 1][k] + off)); g.lineTo(X(p[0]), y); } });
+    g.stroke();
+    if (tr.length) { g.fillStyle = col; g.fillText(name, W - R + 6, Y(tr[tr.length - 1][k] + off) + 4 + i * 10); }
+  });
 }
 
 async function refresh() {
-  try { S = await (await fetch("/api/state")).json(); }
-  catch (e) { S = {...S, connected: false, stale_s: null}; }
+  try { S = await (await fetch("/api/state")).json(); } catch (e) { S = {...S, connected: false, stale_s: null}; }
   render();
 }
 setInterval(refresh, 1000); refresh();

@@ -1,0 +1,149 @@
+# Water station OpenPLC tag map (v0.4, float-only towers)
+
+This file is the single source of truth for addresses. The program is
+`water_station.st`, the RTU polling config is `modbus_master.json`, and the Python
+names are in `../software/tags.py`. If they ever disagree, fix them to match this file.
+
+Last change: 2026-12-05. Float-only tower level (Greg), LT-100 and the pump bypass dropped,
+FD and LSL-100 added to RTU-100, K-HAND fill path, Greg's scenario 3 picks (beacon, ACK,
+vendor test).
+
+## Network
+
+| Device | Address | Role |
+|---|---|---|
+| PLC: OpenPLC Runtime v4 on a Raspberry Pi 4 | 172.16.3.50, Modbus TCP 502 | Modbus master to the RTUs, Modbus slave to the HMI |
+| RTU-100 pump station (ESP32) | 172.16.3.51:502, unit 1 | Modbus slave |
+| RTU-200 Tank A west (ESP32) | 172.16.3.52:502, unit 1 | Modbus slave |
+| RTU-300 Tank B east (ESP32) | 172.16.3.53:502, unit 1 | Modbus slave |
+| HMI (`hmi.py`, web 8080) | 172.16.3.20 (**GUESS**) | Modbus client of the PLC |
+| Vendor remote-support host (scenarios) | 10.99.0.50, routed, not NATed (**GUESS**) | Modbus client of the PLC |
+
+The water VLAN follows the legacy Cyber City plan (Pi at 172.16.3.50 on water VLAN 30).
+On one PC the simulator uses 127.0.0.1: PLC 5020, RTU-100/200/300 on 5021/5022/5023,
+presenter "world" on 5029.
+
+## RTU side (each ESP32's own Modbus registers, 0-based)
+
+| RTU | Discrete inputs (FC2) | Input registers (FC4) | Coils (FC15) | Holding register (FC6) |
+|---|---|---|---|---|
+| RTU-100 | 0 HS-101 HAND, 1 HS-101 AUTO, 2 HS-102 LOCAL, 3 K1 chain OK (E-stop, ZS-001 board down, LSLL-100), 4 YS-101 pump running, 5 XS-101 E-stop released and board down, 6 LSL-100 wet (38 mm), 7 FD a fill valve has power | 0 FT-101 mL/min, 1 heartbeat | 0 P-101 run, 1 XA-100 beacon, 2 XA-101 horn (optional) | 0 PLC watchdog |
+| RTU-200 / RTU-300 | 0 LSL-x01 wet (17 mm), 1 XV-x01 fill valve powered, 2 XV-x02 supply valve powered, 3 LSHH-x01 healthy (119 mm float dry), 4 LSL-x02 wet (60 mm, fill start), 5 LSH-x01 wet (103 mm, fill stop) | 0 heartbeat | 0 XV-x01 fill, 1 XV-x02 supply | 0 PLC watchdog |
+
+RTU failsafe when the PLC watchdog stops changing: RTU-100 turns the pump off after 2 s;
+tank RTUs close the fill valve after 5 s and hold the supply valve where it was.
+
+## PLC located variables (what the Modbus master fills in)
+
+| RTU | Inputs | Outputs |
+|---|---|---|
+| RTU-100 | %IX100.0-.7 (DI 0-7), %IW100 FT-101, %IW101 heartbeat | %QX100.0-.2, %QW100 watchdog |
+| RTU-200 | %IX101.0-.5 (DI 0-5), %IW110 heartbeat | %QX101.0-.1, %QW101 watchdog |
+| RTU-300 | %IX102.0-.5 (DI 0-5), %IW120 heartbeat | %QX102.0-.1, %QW102 watchdog |
+
+## What the HMI (and an attacker) sees on the PLC, port 502
+
+OpenPLC's fixed slave layout: coil n = %QX(n/8).(n%8), discrete input n = %IX(n/8).(n%8),
+input register n = %IW n, holding register n = %QW n for n < 1024 and %MW(n-1024) above.
+
+So the RTU mirrors are readable at coils 800-817 and discrete inputs 800-821, input
+registers 100-101, 110, 120.
+
+### Status, holding registers 0-25 (%QW0-25, written by the PLC every scan)
+
+| HR | Name | Meaning |
+|---|---|---|
+| 0 | HEARTBEAT | counts every scan |
+| 1 | MODE | 0 OFF, 1 AUTO, 2 MANUAL (HAND shows as 2) |
+| 2 | LOCAL | 1 = LOCAL: HMI writes are put back |
+| 3 | PUMP_STATE | 0 stopped, 1 starting, 2 running, 3 tripped |
+| 4 | ALARMS1 | Tank A bits 0-7, Tank B bits 8-15 (list below). HMI-facing: VENDOR_TEST masks LOW here |
+| 5 | ALARMS2 | station alarms (list below) |
+| 6 / 7 | UNACK1 / UNACK2 | unacknowledged bits; the horn is on while either is non-zero |
+| 8 | INTERLOCKS | why the pump is held off (list below) |
+| 9 | FILL_TARGET | 0 none, 1 A, 2 B, 3 both |
+| 10 / 11 | BAND_A / BAND_B | 0 below 17 mm, 1 17-60, 2 60-103, 3 103-119, 4 at HH. Frozen by VENDOR_TEST |
+| 12 | RES_STATE | 0 OK, 1 LOW (LSL-100), 2 LOW-LOW (LSLL-100), 3 unknown |
+| 13 | FLOW | FT-101 mL/min |
+| 14 | STORED | mL in both towers, estimated from the bands |
+| 15 / 16 | TTE_A / TTE_B | s to the emergency floor at the timed demand, 32767 = n/a |
+| 17 / 18 | DEMAND_A / DEMAND_B | sector demand, mL/min, timed between floats |
+| 19 | STARTS | pump starts |
+| 20 | RUN_MIN | pump run minutes |
+| 21 | TIMER_S | min-run / min-off time left |
+| 22 | COMMS | bit 0 RTU-100, 1 RTU-200, 2 RTU-300, 3 HMI |
+| 23 | FLOAT_FAULT | bit 0 Tank A floats disagree, bit 1 Tank B |
+| 24 | FILL_TIME_S | seconds on the current fill |
+| 25 | FLOATS | HMI-facing tower inputs, frozen by VENDOR_TEST. Tank A bits 0-5, Tank B bits 8-13, in RTU DI order |
+
+### Requests and settings, holding registers 1024-1063 (%MW0-39, written by the HMI)
+
+| HR | %MW | Name | Values | Default |
+|---|---|---|---|---|
+| 1024 | 0 | HMI_HEARTBEAT | any changing count; stale for 5 s = HMI lost | |
+| 1025 | 1 | MODE_REQUEST | 0 OFF, 1 AUTO, 2 MANUAL | 1 |
+| 1026 | 2 | MANUAL_PUMP | 0/1, MANUAL only | 0 |
+| 1027 | 3 | MANUAL_FILL_A | 0/1, MANUAL only | 0 |
+| 1028 | 4 | MANUAL_FILL_B | 0/1, MANUAL only | 0 |
+| 1029 | 5 | ACK | write 1; the PLC clears it. Silences the horn only | |
+| 1030 | 6 | RESET | write 1; clears latched trips and float/flow faults | |
+| 1031 | 7 | FILL_ENABLE_A | 0/1 | 1 |
+| 1032 | 8 | FILL_ENABLE_B | 0/1 | 1 |
+| 1033 | 9 | PRIORITY | 1 Tank A first, 2 Tank B first | 2 |
+| 1034 | 10 | VENDOR_TEST | **deliberate weakness** for scenario 3: 1 Tank A, 2 Tank B | 0 |
+| 1035 | 11 | SUPPLY_A | sector supply valve XV-202 0/1 | 1 |
+| 1036 | 12 | SUPPLY_B | XV-302 0/1 | 1 |
+| 1044 | 20 | MIN_RUN_S | 0-600 | 10 |
+| 1045 | 21 | MIN_OFF_S | 0-600 | 10 |
+| 1046 | 22 | MAX_FILL_S | 30-1800: swap towers after this if the other is waiting | 180 |
+| 1047 | 23 | NO_FLOW | 0-1500 mL/min the pump must reach within 2 s | 400 |
+| 1048 | 24 | SHARE_S | 0-1800: the waiting tower below fill start this long, fill both | 60 |
+| 1049 | 25 | LOW_S | 10-1800: LOW alarm after this long below fill start while calling | 90 |
+| 1063 | 39 | INIT_MARK | 12345 once defaults are loaded | |
+
+Fill start (60 mm) and fill stop (103 mm) are float positions, not settings.
+
+**Write rules.** The PLC cannot refuse a Modbus write, so it puts refused values back on the
+next scan and the HMI reads back to see it. In LOCAL every request above is put back,
+including ACK and RESET; only the HMI heartbeat is taken. In REMOTE a write is put back if any
+value is out of range. If the HMI heartbeat stops while MODE_REQUEST is MANUAL, the PLC drops to
+AUTO and clears the manual requests.
+
+## Alarm bits
+
+Tank (ALARMS1, Tank A bits 0-7, Tank B bits 8-15):
+
+| Bit | Alarm | Rule |
+|---|---|---|
+| 0 | HIGH | LSHH made, or LSH made 20 s after the fill valve closed while the sector supply is open |
+| 1 | LOW | LSL-x02 clear for LOW_S while the tower is calling. VENDOR_TEST hides it from the HMI only |
+| 2 | EMERGENCY | LSL-x01 dry: sector lights out |
+| 3 | HIGH-HIGH | LSHH-x01 tripped, fill valve cut in hardware |
+| 4 | FLOATS DISAGREE | a float wet above a dry one for 3 s, or LSHH made with LSH dry for 0.5 s. Latched until RESET |
+| 5 | COMMS | tank RTU heartbeat stale for 3 s |
+| 6 | FLOW MISMATCH | more than 1.2 L delivered to one tower with no float changing. Latched |
+| 7 | VALVE | fill valve power does not match the command for 3 s (not in HAND) |
+
+Station (ALARMS2): 0 reservoir LOW (LSL-100 dry, water missing from the loop), 1 reservoir
+LOW-LOW (LSLL-100, pump blocked in hardware), 2 reservoir float fault (LSLL dry, LSL wet),
+3 spare, 4 E-stop pressed or board up, 5 pump failed to start (3 s), 6 no flow within 2 s,
+7 pump running with no fill valve powered (FD, 2 s), 8 pump running without a command,
+9 RTU-100 comms, 10 HMI comms.
+
+Interlocks (INTERLOCKS): 0 K1 chain open, 1 reservoir LOW-LOW, 2 pump tripped (RESET needed),
+3 no fill valve proven open, 4 min-off timer, 5 no RTU-100 comms, 6 HOA not in AUTO.
+
+Beacon XA-100 is on while any alarm is active, whatever ACK says (Greg's scenario 3 pick). It
+uses the real alarms, so VENDOR_TEST cannot hide a LOW from it. The horn XA-101 (optional, and
+the HMI's horn indicator) is on while an alarm is unacknowledged.
+
+## Control summary
+
+- One tower fills at a time, priority tower first. Both fill if the waiting one has been below
+  fill start for SHARE_S. A fill longer than MAX_FILL_S hands over to the waiting tower.
+- Start: open the fill valve, wait for it to be proven open for 1 s (XV-x01 powered and FD),
+  then start the pump. Stop: pump off, then close the valve 1 s later. Switching towers opens
+  the new valve before closing the old one.
+- No bypass: the pump trips if FT-101 is under NO_FLOW for 2 s, and if FD drops for 2 s.
+- HAND is hard-wired: K1 runs the pump and K-HAND opens both fill valves, downstream of the
+  LSHH relays. The PLC stands back and does not trip on "no valve" in HAND.

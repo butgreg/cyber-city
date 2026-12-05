@@ -1,9 +1,12 @@
-"""Operator screen (HMI) for the water storage tank.
+"""Operator screen (HMI) for the three-tank water system.
 
-A separate program from the controller: it only talks to the controller over
-Modbus TCP (port 5020) and serves a web page to the operator's browser.
-Killing it does not stop the plant; the controller notices the missing
-heartbeat, raises an alarm and carries on in automatic.
+A separate program from the PLC. It talks only to the PLC (OpenPLC, or softplc.py)
+over Modbus TCP and serves a web page to the operator's browser. Closing it does not
+stop the plant: the PLC raises "HMI communications lost" and automatic carries on.
+
+OpenPLC cannot refuse a Modbus write, so the PLC puts a refused request back
+(station in LOCAL, or a setpoint out of range). The HMI reads the value back and
+reports "not accepted".
 
 Run:  python hmi.py     then open http://127.0.0.1:8080
 """
@@ -21,180 +24,223 @@ from pathlib import Path
 
 from pymodbus.client import ModbusTcpClient
 
-from tags import (ALARM_TEXT, CONTROLLER_PORT, N_CTRL, Alarm, CtrlCO, CtrlDI,
-                  CtrlHR, CtrlIR, Interlock, Mode, PumpState)
+from tags import (BAND_MM, BANDS, COIL_RTU, DI_RTU, INTERLOCKS, MW_BASE, N_CMD, N_STATUS, PLC_PORT,
+                  RES_STATES, STATION_ALARMS, TANK_ALARMS, Cmd, Mode, R100CO, R100DI, Status, TankCO,
+                  TankDI)
 
 log = logging.getLogger("hmi")
 STATIC = Path(__file__).with_name("hmi_static")
-TREND_SECONDS = 600
+TREND_S = 900
 POLL_S = 0.5
+PUMP_STATES = ["STOPPED", "STARTING", "RUNNING", "TRIPPED"]
+SETPOINTS = {"min_run": Cmd.MIN_RUN_S, "min_off": Cmd.MIN_OFF_S, "max_fill": Cmd.MAX_FILL_S,
+             "no_flow": Cmd.NO_FLOW, "share_s": Cmd.SHARE_S, "low_s": Cmd.LOW_S}
 
-EXC_TEXT = {
-    3: "refused by controller: value out of range",
-    7: "refused by controller: station is in LOCAL control",
-}
-INTERLOCK_TEXT = {
-    Interlock.HH_LEVEL: "High-high level",
-    Interlock.RESERVOIR_LOW: "Supply reservoir low",
-    Interlock.PUMP_FAILED: "Pump failed (reset required)",
-    Interlock.IO_COMMS: "No field I/O",
-    Interlock.MIN_OFF_TIMER: "Anti-short-cycle timer",
-}
-SP_KEYS = {
-    "start": CtrlHR.START_LEVEL_X10, "stop": CtrlHR.STOP_LEVEL_X10,
-    "hi": CtrlHR.HI_ALARM_X10, "lo": CtrlHR.LO_ALARM_X10,
-}
-TIME_KEYS = {"min_run": CtrlHR.MIN_RUN_S, "min_off": CtrlHR.MIN_OFF_S}
+
+def s16(v: int) -> int:
+    return v - 65536 if v > 32767 else v
 
 
 class Station:
-    """Polls the controller and keeps the trend and event history."""
-
     def __init__(self, host: str, port: int):
         self.client = ModbusTcpClient(host, port=port, timeout=1, retries=0)
         self.lock = threading.Lock()
         self.state: dict = {"connected": False}
         self.last_ok = 0.0
-        self.trend: deque = deque(maxlen=int(TREND_SECONDS / 1))
-        self.events: deque = deque(maxlen=50)
+        self.trend: deque = deque(maxlen=TREND_S)
+        self.events: deque = deque(maxlen=60)
         self.prev = None
         self.hb = 0
         self.last_trend = 0.0
 
-    # -- Modbus helpers (call with self.lock held) --
     def _ensure(self):
         if not self.client.connected:
             self.client.connect()
         if not self.client.connected:
-            raise ConnectionError("controller unreachable")
+            raise ConnectionError("PLC unreachable")
 
-    def _check(self, rr):
+    @staticmethod
+    def _ok(rr):
         if rr.isError():
-            code = getattr(rr, "exception_code", None)
-            raise RuntimeError(EXC_TEXT.get(code, f"controller error {rr}"))
+            raise ConnectionError(str(rr))
         return rr
 
     def poll(self):
         with self.lock:
             try:
                 self._ensure()
-                self.hb = (self.hb + 1) & 0xFFFF
-                self._check(self.client.write_register(CtrlHR.HMI_HEARTBEAT, self.hb))
-                ir = self._check(self.client.read_input_registers(0, count=N_CTRL["n_ir"])).registers
-                hr = self._check(self.client.read_holding_registers(0, count=N_CTRL["n_hr"])).registers
-                di = self._check(self.client.read_discrete_inputs(0, count=N_CTRL["n_di"])).bits
-                co = self._check(self.client.read_coils(0, count=N_CTRL["n_co"])).bits
+                self.hb = (self.hb + 1) % 30000
+                self._ok(self.client.write_register(MW_BASE + Cmd.HMI_HEARTBEAT, self.hb))
+                st = self._ok(self.client.read_holding_registers(0, count=N_STATUS)).registers
+                mw = self._ok(self.client.read_holding_registers(MW_BASE, count=N_CMD)).registers
+                co = self._ok(self.client.read_coils(COIL_RTU[100], count=24)).bits
+                di = self._ok(self.client.read_discrete_inputs(DI_RTU[100], count=24)).bits
             except Exception as exc:  # noqa: BLE001
                 if self.state.get("connected"):
-                    self._event("COMMS", f"Lost connection to controller ({exc})")
+                    self._event("COMMS", f"Lost connection to the PLC ({exc})")
                 self.client.close()
-                self.state = {**self.state, "connected": False,
-                              "stale_s": round(time.time() - self.last_ok, 1) if self.last_ok else None}
+                self.state = {**self.state, "connected": False}
                 return
         now = time.time()
         if not self.state.get("connected") and self.last_ok:
-            self._event("COMMS", "Connection to controller restored")
+            self._event("COMMS", "Connection to the PLC restored")
         self.last_ok = now
-        active, unacked = ir[CtrlIR.ALARMS_ACTIVE], ir[CtrlIR.ALARMS_UNACKED]
-        level = ir[CtrlIR.LEVEL_X10] / 10
-        pump_running = bool(di[CtrlDI.PUMP_RUNNING])
+        a1, a2, u1, u2 = (st[Status.ALARMS1], st[Status.ALARMS2], st[Status.UNACK1], st[Status.UNACK2])
+        alarms = []
+        for i, text in enumerate(TANK_ALARMS):
+            for tank, shift in (("Tank A", 0), ("Tank B", 8)):
+                bit = 1 << (i + shift)
+                if (a1 | u1) & bit:
+                    alarms.append({"id": f"1.{i + shift}", "text": f"{tank}: {text}",
+                                   "active": bool(a1 & bit), "unacked": bool(u1 & bit)})
+        for i, text in enumerate(STATION_ALARMS):
+            bit = 1 << i
+            if (a2 | u2) & bit:
+                alarms.append({"id": f"2.{i}", "text": text, "active": bool(a2 & bit), "unacked": bool(u2 & bit)})
+
+        def tank(band_reg, tte_reg, dem_reg, site, shift, fill_en, supply_req):
+            # tower inputs come from the PLC's HMI-facing copy (Status.FLOATS), not the raw
+            # RTU mirrors, so the screen shows what the PLC chooses to show
+            base = (site - 100) // 100 * 8
+            f = st[Status.FLOATS] >> shift
+            bit = lambda n: bool(f >> n & 1)
+            band = st[band_reg] if st[band_reg] < len(BANDS) else 0
+            return {
+                "band": band,
+                "band_text": BANDS[band],
+                "level": BAND_MM[band],
+                "tte": st[tte_reg],
+                "demand": st[dem_reg],
+                "float_fault": bool(st[Status.FLOAT_FAULT] >> (shift // 8) & 1),
+                "fill_cmd": bool(co[base + TankCO.FILL_OPEN]),
+                "supply_cmd": bool(co[base + TankCO.SUPPLY_OPEN]),
+                "fill_powered": bit(TankDI.FILL_POWERED),
+                "supply_powered": bit(TankDI.SUPPLY_POWERED),
+                "lsl_wet": bit(TankDI.LSL_WET),
+                "start_wet": bit(TankDI.START_WET),
+                "stop_wet": bit(TankDI.STOP_WET),
+                "lshh_ok": bit(TankDI.LSHH_HEALTHY),
+                "lights": bit(TankDI.LSL_WET) and bit(TankDI.SUPPLY_POWERED),
+                "comms": bool(st[Status.COMMS] >> (site // 100 - 1) & 1),
+                "fill_enabled": bool(mw[fill_en]),
+                "supply_request": bool(mw[supply_req]),
+            }
         s = {
             "connected": True,
             "time": now,
-            "level": level,
-            "level_source": "floats" if ir[CtrlIR.LEVEL_SOURCE] else "ultrasonic",
-            "ultrasonic_mm": ir[CtrlIR.ULTRASONIC_MM],
-            "mode": Mode(ir[CtrlIR.MODE_ACTIVE]).name if ir[CtrlIR.MODE_ACTIVE] in (0, 1, 2) else "?",
-            "mode_request": Mode(hr[CtrlHR.MODE_REQUEST]).name if hr[CtrlHR.MODE_REQUEST] in (0, 1, 2) else "?",
-            "local": bool(ir[CtrlIR.LOCAL]),
-            "pump_state": PumpState(ir[CtrlIR.PUMP_STATE]).name,
-            "pump_cmd": bool(di[CtrlDI.PUMP_CMD]),
-            "pump_running": pump_running,
-            "manual_run": bool(co[CtrlCO.MANUAL_RUN]),
-            "valve_open": bool(di[CtrlDI.VALVE_OPEN]),
-            "valve_request": bool(hr[CtrlHR.VALVE_REQUEST]),
-            "floats": {"low": bool(di[CtrlDI.FLOAT_LOW_WET]), "high": bool(di[CtrlDI.FLOAT_HIGH_WET]),
-                       "hh": bool(di[CtrlDI.FLOAT_HH_WET])},
-            "io_ok": bool(di[CtrlDI.IO_OK]),
-            "reservoir_low": bool(di[CtrlDI.RESERVOIR_LOW]),
-            "outflow": ir[CtrlIR.OUTFLOW_ML_MIN],
-            "starts": ir[CtrlIR.PUMP_STARTS],
-            "run_s": ir[CtrlIR.PUMP_RUN_S],
-            "timer_s": ir[CtrlIR.TIMER_REMAINING_S],
-            "controller_heartbeat": ir[CtrlIR.HEARTBEAT],
-            "interlocks": [INTERLOCK_TEXT[i] for i in Interlock if ir[CtrlIR.INTERLOCKS] >> i & 1],
-            "alarms": [{"id": a.name, "text": ALARM_TEXT[a], "active": bool(active >> a & 1),
-                        "unacked": bool(unacked >> a & 1)}
-                       for a in Alarm if (active | unacked) >> a & 1],
-            "setpoints": {k: hr[r] / 10 for k, r in SP_KEYS.items()}
-                         | {k: hr[r] for k, r in TIME_KEYS.items()},
+            "plc_heartbeat": st[Status.HEARTBEAT],
+            "mode": Mode(st[Status.MODE]).name if st[Status.MODE] in (0, 1, 2) else "?",
+            "mode_request": Mode(mw[Cmd.MODE_REQUEST]).name if mw[Cmd.MODE_REQUEST] in (0, 1, 2) else "?",
+            "local": bool(st[Status.LOCAL]),
+            "hoa": "HAND" if di[R100DI.HAND] else "AUTO" if di[R100DI.AUTO] else "OFF",
+            "estop_ok": bool(di[R100DI.ESTOP_OK]),
+            "k1_ok": bool(di[R100DI.K1_CHAIN_OK]),
+            "pump_state": PUMP_STATES[st[Status.PUMP_STATE]] if st[Status.PUMP_STATE] < 4 else "?",
+            "pump_cmd": bool(co[0]),
+            "pump_running": bool(di[R100DI.PUMP_RUNNING]),
+            "flow": st[Status.FLOW],
+            "reservoir": RES_STATES[st[Status.RES_STATE]] if st[Status.RES_STATE] < 4 else "?",
+            "stored": st[Status.STORED],
+            "beacon": bool(co[R100CO.XA100_BEACON]),
+            "horn": bool(st[Status.UNACK1] or st[Status.UNACK2]),
+            "fill_target": st[Status.FILL_TARGET],
+            "fill_time": st[Status.FILL_TIME_S],
+            "timer": st[Status.TIMER_S],
+            "starts": st[Status.STARTS],
+            "run_min": st[Status.RUN_MIN],
+            "rtu100": bool(st[Status.COMMS] & 1),
+            "interlocks": [t for i, t in enumerate(INTERLOCKS) if st[Status.INTERLOCKS] >> i & 1],
+            "A": tank(Status.BAND_A, Status.TTE_A, Status.DEMAND_A, 200, 0, Cmd.FILL_ENABLE_A, Cmd.SUPPLY_A),
+            "B": tank(Status.BAND_B, Status.TTE_B, Status.DEMAND_B, 300, 8, Cmd.FILL_ENABLE_B, Cmd.SUPPLY_B),
+            "priority": mw[Cmd.PRIORITY],
+            "manual": {"pump": bool(mw[Cmd.MANUAL_PUMP]), "fill_a": bool(mw[Cmd.MANUAL_FILL_A]),
+                       "fill_b": bool(mw[Cmd.MANUAL_FILL_B])},
+            "alarms": alarms,
+            "setpoints": {k: mw[r] for k, r in SETPOINTS.items()},
         }
-        self._diff_events(s)
+        self._diff(s)
         if now - self.last_trend >= 1.0:
             self.last_trend = now
-            self.trend.append([round(now, 1), level, int(pump_running)])
+            self.trend.append([round(now, 1), s["A"]["band"], s["B"]["band"],
+                               RES_STATES.index(s["reservoir"]) if s["reservoir"] in RES_STATES else 3,
+                               int(s["pump_running"])])
         self.state = s
 
     def _event(self, kind, text):
         self.events.appendleft({"t": time.time(), "kind": kind, "text": text})
         log.info("%s %s", kind, text)
 
-    def _diff_events(self, s):
-        p = self.prev
-        self.prev = s
+    def _diff(self, s):
+        p, self.prev = self.prev, s
         if p is None:
             return
-        if s["mode"] != p["mode"] or s["local"] != p["local"]:
+        if (s["mode"], s["local"]) != (p["mode"], p["local"]):
             self._event("MODE", f"Mode {s['mode']} ({'LOCAL' if s['local'] else 'REMOTE'})")
         if s["pump_running"] != p["pump_running"]:
-            self._event("PUMP", "Pump running" if s["pump_running"] else "Pump stopped")
+            self._event("PUMP", "P-101 running" if s["pump_running"] else "P-101 stopped")
+        if s["fill_target"] != p["fill_target"]:
+            names = {0: "no tank", 1: "Tank A", 2: "Tank B", 3: "both tanks"}
+            self._event("FILL", f"Filling {names.get(s['fill_target'], '?')}")
+        for t in ("A", "B"):
+            if s[t]["lights"] != p[t]["lights"]:
+                self._event("SERVICE", f"Sector {t} service {'restored' if s[t]['lights'] else 'LOST'}")
         before = {a["id"]: a for a in p["alarms"]}
+        now_active = {a["id"] for a in s["alarms"] if a["active"]}
         for a in s["alarms"]:
             if a["active"] and not before.get(a["id"], {}).get("active"):
                 self._event("ALARM", a["text"])
-        now_active = {a["id"] for a in s["alarms"] if a["active"]}
         for aid, a in before.items():
             if a["active"] and aid not in now_active:
                 self._event("CLEAR", a["text"])
 
-    # -- operator commands --
+    # ---- commands: write, then read back to see whether the PLC accepted it
     def command(self, body: dict) -> dict:
-        cmd = body.get("cmd")
+        cmd, v = body.get("cmd"), body.get("value")
+        writes: dict[int, int] = {}
+        if cmd == "mode":
+            writes[Cmd.MODE_REQUEST] = int(Mode[v])
+            if Mode[v] != Mode.MANUAL:
+                writes.update({Cmd.MANUAL_PUMP: 0, Cmd.MANUAL_FILL_A: 0, Cmd.MANUAL_FILL_B: 0})
+            text = f"Operator requested mode {v}"
+        elif cmd in ("manual_pump", "manual_fill_a", "manual_fill_b"):
+            writes[{"manual_pump": Cmd.MANUAL_PUMP, "manual_fill_a": Cmd.MANUAL_FILL_A,
+                    "manual_fill_b": Cmd.MANUAL_FILL_B}[cmd]] = int(bool(v))
+            text = f"Operator {cmd.replace('_', ' ')} {'ON' if v else 'OFF'}"
+        elif cmd in ("fill_enable_a", "fill_enable_b", "supply_a", "supply_b"):
+            writes[{"fill_enable_a": Cmd.FILL_ENABLE_A, "fill_enable_b": Cmd.FILL_ENABLE_B,
+                    "supply_a": Cmd.SUPPLY_A, "supply_b": Cmd.SUPPLY_B}[cmd]] = int(bool(v))
+            text = f"Operator {cmd.replace('_', ' ')} {'ON' if v else 'OFF'}"
+        elif cmd == "priority":
+            writes[Cmd.PRIORITY] = 1 if v == "A" else 2
+            text = f"Operator set fill priority to Tank {v}"
+        elif cmd == "ack":
+            writes[Cmd.ACK] = 1
+            text = "Operator acknowledged alarms"
+        elif cmd == "reset":
+            writes[Cmd.RESET] = 1
+            text = "Operator reset trips"
+        elif cmd == "setpoints":
+            for k, r in SETPOINTS.items():
+                if k in v:
+                    writes[r] = int(v[k])
+            text = "Operator changed setpoints"
+        else:
+            return {"ok": False, "error": f"unknown command {cmd!r}"}
         try:
             with self.lock:
                 self._ensure()
-                c = self.client
-                if cmd == "mode":
-                    v = Mode[body["value"]]
-                    self._check(c.write_register(CtrlHR.MODE_REQUEST, int(v)))
-                    if v != Mode.MANUAL:
-                        self._check(c.write_coil(CtrlCO.MANUAL_RUN, False))
-                    text = f"Operator requested mode {v.name}"
-                elif cmd == "pump":
-                    on = bool(body["value"])
-                    self._check(c.write_coil(CtrlCO.MANUAL_RUN, on))
-                    text = f"Operator manual pump {'START' if on else 'STOP'}"
-                elif cmd == "ack":
-                    self._check(c.write_coil(CtrlCO.ACK, True))
-                    text = "Operator acknowledged alarms"
-                elif cmd == "reset":
-                    self._check(c.write_coil(CtrlCO.RESET, True))
-                    text = "Operator reset latched trips"
-                elif cmd == "valve":
-                    on = bool(body["value"])
-                    self._check(c.write_register(CtrlHR.VALVE_REQUEST, int(on)))
-                    text = f"Operator {'opened' if on else 'closed'} town supply valve"
-                elif cmd == "setpoints":
-                    v = body["value"]
-                    regs = [int(round(float(v[k]) * 10)) for k in ("start", "stop", "hi", "lo")]
-                    regs += [int(v["min_run"]), int(v["min_off"])]
-                    self._check(c.write_registers(CtrlHR.START_LEVEL_X10, regs))
-                    text = "Operator changed setpoints " + ", ".join(f"{k}={v[k]}" for k in
-                                                                    ("start", "stop", "hi", "lo", "min_run", "min_off"))
-                else:
-                    return {"ok": False, "error": f"unknown command {cmd!r}"}
+                for reg, val in writes.items():
+                    self._ok(self.client.write_register(MW_BASE + reg, val & 0xFFFF))
+            if cmd not in ("ack", "reset"):
+                time.sleep(0.5)       # two PLC scans
+                with self.lock:
+                    back = self._ok(self.client.read_holding_registers(MW_BASE, count=N_CMD)).registers
+                bad = [r for r, val in writes.items() if back[r] != (val & 0xFFFF)]
+                if bad:
+                    why = "station is in LOCAL" if self.state.get("local") else "value out of range"
+                    self._event("REFUSED", f"{text}: not accepted by the PLC ({why})")
+                    return {"ok": False, "error": f"not accepted by the PLC ({why})"}
         except Exception as exc:  # noqa: BLE001
-            self._event("REFUSED", f"{cmd}: {exc}")
             return {"ok": False, "error": str(exc)}
         self._event("OPERATOR", text)
         return {"ok": True}
@@ -215,7 +261,7 @@ class Station:
 
 def make_handler(station: Station):
     class Handler(BaseHTTPRequestHandler):
-        def log_message(self, fmt, *args):  # keep the console for events
+        def log_message(self, fmt, *args):
             pass
 
         def _send(self, code, body: bytes, ctype: str):
@@ -238,8 +284,7 @@ def make_handler(station: Station):
             if self.path != "/api/cmd":
                 return self._send(404, b"not found", "text/plain")
             try:
-                n = int(self.headers.get("Content-Length", 0))
-                body = json.loads(self.rfile.read(n) or b"{}")
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
             except ValueError:
                 return self._send(400, b'{"ok":false,"error":"bad json"}', "application/json")
             result = station.command(body)
@@ -249,20 +294,17 @@ def make_handler(station: Station):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--controller", default="127.0.0.1", help="controller address")
-    ap.add_argument("--controller-port", type=int, default=CONTROLLER_PORT)
-    ap.add_argument("--bind", default="127.0.0.1",
-                    help="web server address (0.0.0.0 lets other machines open the screen; there is no login)")
+    ap.add_argument("--plc", default="127.0.0.1", help="PLC address (172.16.3.50 on the demo network)")
+    ap.add_argument("--plc-port", type=int, default=PLC_PORT, help="5020 for softplc.py, 502 for OpenPLC")
+    ap.add_argument("--bind", default="127.0.0.1", help="web address; 0.0.0.0 exposes it (no login)")
     ap.add_argument("--web-port", type=int, default=8080)
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s", datefmt="%H:%M:%S")
     logging.getLogger("pymodbus").setLevel(logging.CRITICAL)
-
-    station = Station(args.controller, args.controller_port)
+    station = Station(args.plc, args.plc_port)
     threading.Thread(target=station.run, daemon=True).start()
     httpd = ThreadingHTTPServer((args.bind, args.web_port), make_handler(station))
-    log.info("HMI on http://%s:%d  (controller %s:%d)", args.bind, args.web_port,
-             args.controller, args.controller_port)
+    log.info("HMI on http://%s:%d  (PLC %s:%d)", args.bind, args.web_port, args.plc, args.plc_port)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
