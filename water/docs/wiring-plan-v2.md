@@ -1,4 +1,4 @@
-<!-- Markdown copy of the living doc https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT (revision 84) as of 2026-12-05. The doc is the source of truth. Drawings are in drawings/. -->
+<!-- Markdown copy of the living doc https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT (revision 98) as of 2026-12-05. The doc is the source of truth. Drawings are in drawings/. -->
 
 # Water Station Wiring Plan and Parts List (v2, three tanks)
 
@@ -6,14 +6,14 @@ Dec 5, 2026 · @Gregory
 
 ## Summary and key decisions
 
-This is the wiring plan for Water System v0.3: one main reservoir on the table and two sector tanks inside the railroad loop, one for each half of the city. Three ESP32 remote telemetry units (RTUs) do all the field wiring: RTU-100 at the pump station and RTU-200 and RTU-300 under the two tanks. A Raspberry Pi runs the OpenPLC Runtime as the controller and polls the RTUs over Modbus TCP. The presenter laptop runs the HMI. Neither wires to anything but the network. Three hardware interlocks act with no software in the path: the reservoir's low-low float and the E-stop cut the pump, and each tank's high-high float cuts its own fill valve. The budget build comes to about **$315 if the legacy Water Pi can be reused, or about $375 with a new Pi** (was $485). Nothing has been bought. Hydraulics, setpoints and control logic live in [Water System v0.3](https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s). This doc covers the wiring, pins, parts and electrical safety. Ladder schematics, a plan-view interconnect drawing and a cable schedule are in the Schematics and cable plan section.
+This is the wiring plan for Water System v0.3: one main reservoir on the table and two sector tanks inside the railroad loop, one for each half of the city. Three ESP32 remote telemetry units (RTUs) do all the field wiring: RTU-100 at the pump station and RTU-200 and RTU-300 under the two tanks. A Raspberry Pi runs the OpenPLC Runtime as the controller and polls the RTUs over Modbus TCP. The presenter laptop runs the HMI. Neither wires to anything but the network. Three hardware interlocks act with no software in the path: the reservoir's low-low float and the E-stop cut the pump, and each tank's high-high float cuts its own fill valve. The budget build comes to about **$283 if the legacy Water Pi can be reused, or about $343 with a new Pi** (was $485). Nothing has been bought. Hydraulics, setpoints and control logic live in [Water System v0.3](https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s). This doc covers the wiring, pins, parts and electrical safety. Ladder schematics, a plan-view interconnect drawing and a cable schedule are in the Schematics and cable plan section.
 
 Decisions in this version (each one can change):
 
 - **Three ESP32 RTUs instead of one Pi wired to everything.** Each site is its own Modbus TCP device, like a real tank site, so the network shows three field devices to monitor and attack. OpenPLC polls them as Modbus slave devices.
 - **Relay drivers throughout.** Each RTU has a 2-channel HIGH-trigger relay board, so outputs stay off while a board boots or crashes.
 - **Every float that guards a load drives a 12V relay coil, never the load itself.** The floats are rated 0.5A, the pump draws up to 1A and each valve draws 1.1A.
-- **A02YYUW ultrasonic sensors, one per vessel.** Their 3 cm blind zone keeps each tank about 25 cm tall, close to the buildings.
+- **Level by float switches only (Greg, 5 Dec).** Four floats per tower: service light 17 mm, fill start 60 mm, fill stop 103 mm, high-high trip 119 mm. No analog level sensor, so the HMI shows level in steps.
 - **YF-S401 flow meter.** The pump is throttled to about 1.5 L/min, which is the low end of the YF-S201's range.
 - **A 10A 12V supply instead of 5A.** Two supply valves stay open all the time, so the load is roughly double the single-tank design.
 
@@ -127,7 +127,7 @@ The PLC program increments each heartbeat register every scan. Each RTU's firmwa
 
 ## Schematics and cable plan
 
-Three drawings, regenerated 5 Dec 2026 for the budget build. The SVG and PNG files are in the team repo under `water/docs/drawings/` and in project files under `water-station/`. They take on two changes the tank thread proposed for scenarios 4 and 5: a HAND fill path that works with the network down, and a hardwired fill-demand signal. Lengths and box sizes are guesses until measured on the real board. Where earlier sections still mention the beacon, LT-100, 5A tank feed fuses or a fuse block, this section and the parts list win.
+Three drawings, regenerated 5 Dec 2026 for the budget build. The SVG and PNG files are in the team repo under `water/docs/drawings/` and in project files under `water-station/`. They take on two changes the tank thread proposed for scenarios 4 and 5: a HAND fill path that works with the network down, and a hardwired fill-demand signal. Lengths and box sizes are guesses until measured on the real board. Where earlier sections still mention the beacon, LT-100, the A02YYUW tank level sensors (LT-x01), 5A tank feed fuses or a fuse block, this section and the parts list win.
 
 ### Pump station ladder (RTU-100)
 
@@ -141,11 +141,12 @@ Three drawings, regenerated 5 Dec 2026 for the budget build. The SVG and PNG fil
 
 ### Tank site ladder (RTU-200, RTU-300 the same)
 
-![RTU-200 tank site ladder schematic: LSHH relay, HAND relay, fill valve with relay and HAND paths, fill-demand output, supply valve, float-wired service lights, logic power](drawings/tank-site-schematic.png)
+![RTU-200 tank site ladder schematic: LSHH relay, HAND relay, fill valve with relay and HAND paths, fill-demand output, supply valve, float-wired service lights, logic power, float-only level inputs](drawings/tank-site-schematic.png)
 
 - K-HAND-A (K-HAND-B at Tank B) is wired in parallel with relay CH1, after the K-201 contact. LSHH therefore still cuts the fill valve in HAND.
 - The FD output is taken from the fill valve's supply node through a 1N4148. It is high only while that valve actually has power.
 - The service lights still come on only while the tank is above its emergency floor and the supply valve has power. This is the hardware truth source the "screen lies" scenario relies on.
+- Level is sensed by floats only. LSL-x02 (fill start, 60 mm) goes to GPIO16 and LSH-x01 (fill stop, 103 mm) to GPIO17, as dry contacts with 10k pull-ups. These are the pins the ultrasonic sensor's UART used. Hang the floats from the roof like the others.
 
 ### Interconnect plan and cable schedule
 
@@ -159,11 +160,11 @@ Three drawings, regenerated 5 Dec 2026 for the budget build. The SVG and PNG fil
 
 Feed cables W-A and W-B are 4-core 18 AWG: red +12V, black 0V, white HAND, green FD. At 2.5A over 2.6 m the drop is about 0.27V. Both cross the hinge through one grommet in the back rail, with a 20 cm service loop clamped within 10 cm of the hinge.
 
-OpenPLC map changes: %IW101 (reservoir level) is removed. Fill demand and LSL-100 become two more discrete inputs on RTU-100's %IX100 byte.
+OpenPLC map changes: %IW101 (reservoir level) and the tank level registers %IW102 and %IW104 are removed. Each tank's fill start and fill stop floats become two more bits on its %IX byte (.4 fill start, .5 fill stop). Fill demand and LSL-100 become two more discrete inputs on RTU-100's %IX100 byte.
 
 ## Parts list
 
-This is the budget build. It comes to about **$315 if the legacy Water Pi (172.16.3.50 in the old docs) can be reused**, or about **$375 with a new Raspberry Pi 4 1GB kit**. The RTUs are on Wi-Fi; wired Ethernet adds $15. Prices marked "sourced" come from a vendor page checked on 5 Dec 2026. The rest are guesses from typical listings. Pi prices rose several times in 2025 and 2026, so the Pi line is the least certain. Nothing has been bought.
+This is the budget build. It comes to about **$283 if the legacy Water Pi (172.16.3.50 in the old docs) can be reused**, or about **$343 with a new Raspberry Pi 4 1GB kit**. The RTUs are on Wi-Fi; wired Ethernet adds $15. Prices marked "sourced" come from a vendor page checked on 5 Dec 2026. The rest are guesses from typical listings. Pi prices rose several times in 2025 and 2026, so the Pi line is the least certain. Nothing has been bought.
 
 | # | Item | Qty | Est. cost | Price basis | Notes |
 |---|---|---|---|---|---|
@@ -175,8 +176,8 @@ This is the budget build. It comes to about **$315 if the legacy Water Pi (172.1
 | 6 | IRLZ44N logic-level MOSFET | 2 | $6 | guess | Service light switch at each tank |
 | 7 | 12V brushless submersible pump | 1 | $12 | guess | Throttled to about 1.5 L/min |
 | 8 | 12V NC zero-pressure solenoid valve | 4 | $44 | sourced, out of stock | Fill and supply valve per tank |
-| 9 | Float switches, 10-pack | 1 | $12 | guess | 6 used: LSLL-100, LSL-100, LSHH-201/301, LSL-201/301 |
-| 10 | A02YYUW ultrasonic level sensor | 2 | $31.80 | sourced ($15.90 each) | Tanks only; LT-100 dropped |
+| 9 | Float switches, 10-pack | 1 | $12 | guess | All 10 used: LSLL-100 and LSL-100, plus four per tower (service light 17 mm, fill start 60 mm, fill stop 103 mm, LSHH 119 mm) |
+| 10 | A02YYUW ultrasonic level sensor (dropped) | 2 | $0 | sourced ($15.90 each) | Greg chose float-only level on 5 Dec. Saves $31.80 |
 | 11 | YF-S401 flow sensor | 1 | $8 | guess | Pump discharge |
 | 12 | Reservoir tub, about 40 x 30 x 10 cm, with lid | 1 | $10 | guess |  |
 | 13 | Tank liners (clear food container or acrylic tube) | 2 | $10 | guess | Wet vessel inside each printed tower |
@@ -198,9 +199,9 @@ This is the budget build. It comes to about **$315 if the legacy Water Pi (172.1
 
 | Build | Total |
 |---|---|
-| Items 1 to 26, legacy Water Pi reused, RTUs on Wi-Fi | about $315 |
-| Same with a new Pi 4 1GB kit | about $375 |
-| Plus wired Ethernet (item 27) | about $390 |
+| Items 1 to 26, legacy Water Pi reused, RTUs on Wi-Fi | about $283 |
+| Same with a new Pi 4 1GB kit | about $343 |
+| Plus wired Ethernet (item 27) | about $358 |
 
 Cuts considered and not taken: one ESP32 instead of three saves about $16 but removes the three field devices the attack scenarios use. Manual supply valves save $22 but lose the "isolate a sector" scenario. Running OpenPLC on the HMI laptop saves the Pi but breaks the loss-of-supervision demo, because killing the HMI would also kill the controller.
 
