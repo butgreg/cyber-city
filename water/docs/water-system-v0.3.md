@@ -39,9 +39,9 @@ Placement image: `water/docs/water-system-v0.3-placement.png` in the repo (also 
 
 **Lifting the board.** The board is hinged and lifts at the front, so the tanks, the valve vaults and the tank RTUs (all mounted on the board) move with it. This sets four rules:
 
-- **Drain before lifting.** Tilting a tank full of water spills it through the vent and overflow. Before lifting, close both fill valves and leave the supply valves open until both tanks reach their emergency floor (about 4 minutes).
+- **Drain before lifting.** The front lifts about 76 cm (2.5 ft), which tilts the board about 47 degrees and raises the tanks 35-45 cm. At that angle even the emergency reserve spills through the vent and overflow. Before lifting, close both fill valves and leave the supply valves open until both tanks are empty (about 6-8 minutes, because flow slows as the head drops). Then confirm the tanks are empty by eye. Strap each tank to its stand and bolt the stand through the board, so it holds at 47 degrees.
 - **Board-down switch ZS-001.** A switch that is closed while the board is down sits in the K1 chain between the E-stop and LSLL-100, so the pump cannot run while the board is up. RTU-100 GPIO39 reads "E-stop released and board down", so the HMI can show it.
-- **Flexible lines at the hinge.** Every tube and cable crossing from the board to the table passes near the back-left end of the hinge line, close to the reservoir, with a soft silicone loop or drip loop that allows the full lift angle. The rigid runs stay clipped under the board and lift with it.
+- **Flexible lines at the hinge.** Every tube and cable crossing from the board to the table passes near the back-left end of the hinge line, close to the reservoir, with a soft silicone service loop of about 25 cm. Clamp it on the board side within 10 cm of the hinge, which limits the pull to about 8 cm (the same rule the wiring plan uses for cables). The rigid runs stay clipped under the board and lift with it. Water left in the fill main drains back to the reservoir through the stopped pump, which is harmless.
 - **Slope is fine when lifted.** Lifting the front makes the returns fall more steeply toward the back, so they still drain.
 
 ## Hydraulic design
@@ -248,7 +248,7 @@ Ways to cut cost:
 
 ## Decisions for Greg
 
-1. **Under the board:** answered: it is open underneath and lifts at the front on a hinge. Still to measure: board thickness, space below it, and the full lift angle.
+1. **Under the board:** answered: it is open underneath and lifts at the front on a hinge. The front lifts about 76 cm (about 47 degrees). Still to measure: board thickness and the space below it.
 2. **Railroad scale:** answered: 1:67, so the bridge needs at least 11 cm above the railhead. Still to measure: the tallest car.
 3. **Sectors:** is the west/east split right (west: B1, B4, B7; east: B2, B3, B5, B6, B8), and which sector fills first?
 4. **Reservoir footprint:** is there room for 30 × 40 cm on the table at the back-left?
