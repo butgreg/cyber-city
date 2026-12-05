@@ -1,8 +1,35 @@
 <!-- Markdown copy of the living doc https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s as of 2026-12-05. The doc is the source of truth. -->
 
-# Water System v0.3: Main Reservoir and Sector Tanks
+# Water System v0.4: Main Reservoir and Sector Tanks
 
 2026-12-05 · Draft for Greg's review. Anything marked **GUESS** needs a measurement or a decision.
+
+## v0.4 update: budget, drawings and dimensions
+
+Greg asked to be more budget-conscious, keep the two water towers, and refine the plan with schematics, diagrams, mockups and dimensions. Where this section differs from the v0.3 sections below, this section wins. The electrical schematic, parts list and cost live only in the wiring plan.
+
+### What changed from v0.3
+
+- **Round towers, one printable design for both.** Clear liner 130 mm ID x 170 mm inside a printed PETG shell, OD 146 mm. Cone roof 160 mm across x 45 mm tall, 20 mm screened vent cap. Four 14 x 14 mm legs, 80 mm tall, X-braced and strapped. About 311 mm overall above the board. 100% = 119 mm = 1.58 L.
+- **Tower setpoints** (mm above liner floor): overflow lip 130, LSHH hard trip 119, high alarm 110, fill stop 103, fill start 60, low alarm / fire reserve 41, LSL service light 17, low-low alarm 12.
+- **Reservoir LT-100 dropped (budget).** Floats only: LSL-100 alarm 38 mm, LSLL-100 trip 32 mm hard-wired in the K1 chain. HMI shows OK / LOW / LOW-LOW.
+- **Pump bypass dropped (budget).** HV-101 is a fixed throttle. P-101 starts only after a fill valve is proven open and stops if FT-101 shows no flow within 2 s.
+- **Fill main:** tee at the pump stand, then one unbroken 3/8 in OD tube to each valve house; no joints over the board outside valve houses.
+- **Tubing:** 3/8 in OD fill and returns, 1/4 in push-fit only at valves, 1/2 in OD overflows.
+- **Return sleeve:** 25 mm, graded hangers, >= 3 % fall (Tower B: 17.2 -> 11 cm over ~125 cm = 4.8 %), exits a 30 mm hole in the back rail near the hinge; inlet at 9 cm with air gap above 7.4 cm max water.
+- **Heights above table:** board top 19.7 cm, tower floor 27.7 cm, tower top ~50.8 cm, pipe bridge underside >= 31.6 cm.
+- **Board stay:** stay rod or gas strut holds the lifted board.
+- **Valve houses:** 100 x 80 x 70 mm lidded drip trays in PETG/ASA beside each tower, drained into the sleeve.
+
+### Drawings
+
+![P&ID](drawings/water-v0.4-pid.png)
+
+![Tower and valve house dimensions](drawings/water-v0.4-tower.png)
+
+![Placement plan and elevation](drawings/water-v0.4-placement-elevation.png)
+
+Sources: `drawings/*.py` (matplotlib; run from the drawings folder to regenerate).
 
 ## Summary
 
