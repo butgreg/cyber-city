@@ -90,6 +90,15 @@ The main reservoir T-100 gets a lid too, with the return inlets, LT-100 and the 
 
 A closed top helps with the 47-degree board lift: splashes stay inside, and residual water can only leave through the vent or into the overflow standpipe, which drains harmlessly to the reservoir. It does not replace draining the tanks before lifting, because water at the vent would still spill.
 
+**3D-printed towers.** FDM prints are not reliably watertight: water weeps through gaps between layers and lines. So the recommended split is that the print does the look and the structure, and a clear off-the-shelf vessel holds the water.
+
+- **Printed parts:** legs and stand, the tower shell and the cone roof with its vent cap and service hatch. Print them in PETG rather than PLA, because PLA softens and creeps over months in damp conditions. Use 4 or more walls and 40 % or more infill on the legs. Leave a vertical sight window in the shell, or make the shell a frame, so the clear liner shows the level. Fasten the legs to the board with steel bolts or heat-set inserts, sized for the 47-degree lift.
+- **Wet vessel (liner):** a clear acrylic tube with a glued acrylic base, or a round clear food container, sitting inside the shell. A tube about 13 cm across matches the round option above. Recalculate the span from the tube's real inside diameter (1.58 L divided by the inside area).
+- **As few holes below the water line as possible:** only two bulkhead fittings through the flat base, one for the outlet and one for the overflow standpipe. Each gets a rubber gasket. Hang both floats vertically from the roof on a printed float tree or rod, so there are no side-wall holes. The inlet, float leads and sensor pass through the roof in cable glands.
+- **Roof mounts:** print a boss or sleeve for the A02YYUW sized to the actual sensor (measure it before printing), so its face sits 30 mm or more above the overflow lip. Add a boss for the float tree and one for the inlet.
+- **If the tank body itself is printed:** use PETG, 4 or more walls (about 2 mm), 100 % infill on the walls and base, and slightly more flow. Coat the inside with two coats of a clear epoxy rated for potable water, and leak-test it full for 24 hours on a towel before it goes on the board. Seal bulkheads against a flat printed face at least 3 mm thick, never into printed threads.
+- **Print size:** a tower about 15 x 16 cm and 25 cm tall fits a common 220 x 220 x 250 mm printer bed. Print it in parts anyway (legs, shell and roof), so the liner can go in and the roof can come off.
+
 ### Main reservoir T-100
 
 A clear low tub, about 40 × 30 cm inside (1,200 cm²) and 10 cm tall. Fill it with **8.9 L** with both tanks empty, and mark the fill line at 74 mm.
