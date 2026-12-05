@@ -31,7 +31,15 @@ Placement image: `water/docs/water-system-v0.3-placement.png` in the repo (also 
 
 **Fill main (visible).** Clear tubing about 6 mm ID runs from the pump up onto the board at the back-left corner. It crosses the track on a pipe bridge near X 8, Z 53, then runs along the back of the infield behind B1 and B2 (Z about 50, which the scan shows is clear). Branches drop south to each tank. **GUESS:** the railroad is 1:67 scale. A real 7 m (23 ft) rail clearance scales to about 105 mm, so give the bridge at least 11 cm above the railhead, and check it against the tallest car.
 
-**Returns and overflows (hidden).** Each tank's demand line and overflow drop through a hole in the board beside the tank. They run under the board to the back-left edge and into the reservoir. Each line must fall all the way: from about 13 cm above the table under the board to about 9 cm at the reservoir inlet. That is about 4 cm over 1.4 m for Tank B (about 3 %), so clip the tubing to the underside every 20 cm. This crosses under the railroad like a real utility line in a casing. **GUESS:** the board is about 2 cm thick, with about 13 cm of space below. The board is confirmed open underneath.
+**Returns and overflows (hidden).** Each tank's demand line and overflow drop through a hole in the board beside the tank. They run under the board to the back-left edge and into the reservoir. Each line must fall all the way: from about 13 cm above the table under the board to about 9 cm at the reservoir inlet. That is about 4 cm over 1.4 m for Tank B (about 3 %), so clip the tubing to the underside every 20 cm. This crosses under the railroad like a real utility line in a casing. **GUESS:** the exact location and height of the control box under the board. Confirmed: the board is 3/4 in (19 mm) plywood with a grass finish, open underneath, with about 13 cm of space below it. The control components sit in a box under the board, about two 2x4s tall.
+
+**Keep water away from the control box.** The control components share the space under the board, so the water lines follow the rule real plants use: no water line runs above or beside electrical equipment.
+
+- Route every return, overflow and fill line around the control box footprint, at least 10 cm from it, and never over its top.
+- Where a line has to pass near the box, put it in a sleeve or a small gutter that drains toward the reservoir side.
+- Each valve vault keeps its own drip tray, and a short water-sensing strip on the box lid can feed a spare RTU input as a leak alarm (optional).
+- Drill holes through the plywood with a 1-2 mm gap around the tube and seal them with silicone, so spills on the grass surface don't run down the tubes.
+- 19 mm plywood takes wood screws well, so screw the tower legs through it with washers underneath rather than into the grass layer alone.
 
 **Sightlines.** The tanks are about 25 cm tall against buildings of 4-13 cm, so they read as the town's water towers. They stand at the west and east ends of the infield, so they do not hide the main buildings from the front edge. **GUESS:** the audience faces the front edge.
 
