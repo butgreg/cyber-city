@@ -1,7 +1,8 @@
 # Water Storage and Distribution
 
 Water station for the Cyber City tabletop model town, used for OT/ICS security demonstrations:
-a main reservoir, a 12 V pump and two sector tanks, run by a Python/Modbus controller with an HMI.
+a main reservoir beside the board feeding two elevated sector tanks, one in each half of the
+city (west and east), through a 12 V pump. It is run by a Python/Modbus controller with an HMI.
 
 ## Layout
 
@@ -16,8 +17,9 @@ The city scan and the original concept are in [`../city/`](../city/).
 
 These are Claude Docs owned by Greg. Ask him for access if a link doesn't open for you.
 
-- Water System v0.2: Main Reservoir and Sector Tanks: https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s
-- Wiring plan and parts list v1: https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT
+- Water System v0.3: Main Reservoir and Sector Tanks: https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s
+  (Markdown snapshot: `docs/water-system-v0.3.md`, placement image: `docs/water-system-v0.3-placement.png`)
+- Wiring plan and parts list (v1 plus the three-tank v2 section): https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT
 - Presenter script and scenario design: https://claude.ai/artifact/7qxQYhgh94QBykQCRzXGaV
 - Earlier reservoir draft: `docs/reservoir-design-v0.1.md`
 
