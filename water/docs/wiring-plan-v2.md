@@ -1,4 +1,4 @@
-<!-- Markdown copy of the living doc https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT (revision 46) as of 2026-12-05. The doc is the source of truth. The interlock diagram and placement image are not included; see water-system-v0.3-placement.png. -->
+<!-- Markdown copy of the living doc https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT (revision 84) as of 2026-12-05. The doc is the source of truth. Drawings are in drawings/. -->
 
 # Water Station Wiring Plan and Parts List (v2, three tanks)
 
@@ -6,11 +6,11 @@ Dec 5, 2026 · @Gregory
 
 ## Summary and key decisions
 
-This is the wiring plan for Water System v0.3: one main reservoir on the table and two sector tanks inside the railroad loop, one for each half of the city. Three ESP32 remote telemetry units (RTUs) do all the field wiring: RTU-100 at the pump station and RTU-200 and RTU-300 under the two tanks. A Pi or the presenter laptop runs the controller and HMI and wires to nothing but the network. Three hardware interlocks act with no software in the path: the reservoir's low-low float and the E-stop cut the pump, and each tank's high-high float cuts its own fill valve. The full parts list comes to about **$395**, plus about **$90** if a Pi runs the controller instead of the laptop. Nothing has been bought. Hydraulics, setpoints and control logic live in [Water System v0.3](https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s). This doc covers the wiring, pins, parts and electrical safety.
+This is the wiring plan for Water System v0.3: one main reservoir on the table and two sector tanks inside the railroad loop, one for each half of the city. Three ESP32 remote telemetry units (RTUs) do all the field wiring: RTU-100 at the pump station and RTU-200 and RTU-300 under the two tanks. A Raspberry Pi runs the OpenPLC Runtime as the controller and polls the RTUs over Modbus TCP. The presenter laptop runs the HMI. Neither wires to anything but the network. Three hardware interlocks act with no software in the path: the reservoir's low-low float and the E-stop cut the pump, and each tank's high-high float cuts its own fill valve. The budget build comes to about **$315 if the legacy Water Pi can be reused, or about $375 with a new Pi** (was $485). Nothing has been bought. Hydraulics, setpoints and control logic live in [Water System v0.3](https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s). This doc covers the wiring, pins, parts and electrical safety. Ladder schematics, a plan-view interconnect drawing and a cable schedule are in the Schematics and cable plan section.
 
 Decisions in this version (each one can change):
 
-- **Three ESP32 RTUs instead of one Pi wired to everything.** Each site is its own Modbus TCP device, like a real tank site, so the network shows three field devices to monitor and attack.
+- **Three ESP32 RTUs instead of one Pi wired to everything.** Each site is its own Modbus TCP device, like a real tank site, so the network shows three field devices to monitor and attack. OpenPLC polls them as Modbus slave devices.
 - **Relay drivers throughout.** Each RTU has a 2-channel HIGH-trigger relay board, so outputs stay off while a board boots or crashes.
 - **Every float that guards a load drives a 12V relay coil, never the load itself.** The floats are rated 0.5A, the pump draws up to 1A and each valve draws 1.1A.
 - **A02YYUW ultrasonic sensors, one per vessel.** Their 3 cm blind zone keeps each tank about 25 cm tall, close to the buildings.
@@ -19,37 +19,38 @@ Decisions in this version (each one can change):
 
 ## Layout on the city board
 
-The electronics sit in three places: a pump station box on a shelf above the reservoir, and a valve vault under the board below each tank. All wiring between them runs under the board, so nothing electrical crosses the railroad on the surface. Positions come from Water System v0.3 and the 3D scan. The scan is accurate to about 2 cm and the track trace to about 3 cm.
+The electronics sit in three places: a pump station box on a shelf above the reservoir, and an RTU box under the board below each tank. The valves sit on the surface in small valve houses beside each tower. All wiring between them runs under the board, so nothing electrical crosses the railroad on the surface. Positions come from Water System v0.3 and the 3D scan. The scan is accurate to about 2 cm and the track trace to about 3 cm.
 
 | Item | Where (scan coordinates, cm) | Wiring there |
-| --- | --- | --- |
+|---|---|---|
 | T-100 reservoir and P-101 pump | Table beside the board's back-left corner, X -47 to -17, Z 40 to 80 | Pump leads, LSLL-100 float, LT-100 sensor on a bracket above the tub |
 | Pump station box | Shelf above the reservoir, out of any drip path | RTU-100, 12V 10A supply, fuse block, K1, Hand-Off-Auto, Local/Remote, E-stop, beacon |
-| T-200 Tank A (west half) | Infield X 6 to 21, Z 13 to 29, on an 8 cm stand | LT-201 in the lid, LSL-201 and LSHH-201 floats |
-| T-300 Tank B (east half) | Infield X 104 to 119, Z 13 to 29, on an 8 cm stand | LT-301 in the lid, LSL-301 and LSHH-301 floats |
-| Valve vaults | Under the board, directly below each tank, in a small box above a drip tray | RTU-200 or RTU-300, fill and supply valves, interlock relay, service-light MOSFET |
-| Service lights | LEDs inside each half's buildings | Fed from that half's vault |
+| T-200 Tank A (west half), printed water tower | Infield X 6 to 21, Z 13 to 29 | LT-201 under the roof, LSL-201 and LSHH-201 floats |
+| T-300 Tank B (east half), printed water tower | Infield X 104 to 119, Z 13 to 29 | LT-301 under the roof, LSL-301 and LSHH-301 floats |
+| Valve houses | On the board surface beside each tower, each in a lidded drip tray | XV-x01 fill valve, XV-x02 supply valve, needle valve |
+| Tank RTU boxes | Screwed to the underside of the plywood below each tower, never under the return sleeve | RTU-200 or RTU-300, Fa to Fc fuses, K-x01, PC817 module, light MOSFET |
+| Service lights | LEDs inside each half's buildings | Fed from that half's RTU box |
 
-[image: Water System v0.3 placement on the city scan: reservoir on the table, Tank A west and Tank B east inside the railroad loop]
+![Water System v0.3 placement on the city scan: reservoir on the table, Tank A west and Tank B east inside the railroad loop](water-system-v0.3-placement.png)
 
-- **Runs to the vaults:** one 18 AWG pair for 12V and one network cable to each vault, clipped to the underside of the board above the return tubing, never below it. Tank A's run is about 0.5 m and Tank B's about 1.5 m. *(Guess, from the scan.)*
+- **Runs to the tank RTUs:** one 18 AWG pair for 12V and one network cable to each tank RTU box, clipped to the underside of the board and kept clear of the return sleeve. Tank A's run is about 0.5 m and Tank B's about 1.5 m. *(Guess, from the scan.)*
 - **Voltage drop:** about 0.2V on the 1.5 m run at 2.5A, which the valves and relays tolerate.
-- **Through the board:** sensor and float leads drop through the same hole as each tank's return line, with a drip loop before they reach the vault box.
+- **Through the board:** sensor, float and valve leads pass down through their own hole beside each tower, separate from the return sleeve, with a drip loop before the RTU box. The board is about 3/4 in (19 mm) plywood with a grass-look coating, so drill each hole through the coating first, fit a rubber grommet, and seal around the leads with silicone so water on the surface can't follow them down. The tank stands, valve houses and RTU boxes fasten with ordinary wood screws into the plywood.
 - **Height:** each tank stands about 25 cm above the board, against buildings of 4 to 13 cm, so the tanks read as the town's water towers.
 
-The board is open underneath and hinged along its back edge, so the front lifts up at an angle. That suits the vaults, because lifting the board exposes every valve and RTU for service. But everything mounted to the board moves with it, and every cable from the pump station crosses the hinge line.
+The board is open underneath and hinged along its back edge, so the front lifts up at an angle. That suits the RTU boxes, because lifting the board exposes them for service. But everything mounted to the board moves with it, and every cable from the pump station crosses the hinge line.
 
-- **Cross the hinge at the back-left corner.** The pump station sits there, so all feeds to the vaults and the fill main cross close to the hinge, where lifting moves them least.
+- **Cross the hinge at the back-left corner, through a grommeted hole in the back frame rail just below the hinge.** The pump station sits there, so the feeds to the tank RTUs and the fill main cross close to the hinge, where lifting moves them least.
 - **Service loop of about 20 cm** at the hinge for each cable bundle, with strain relief clamps on both the table side and the board side. Use stranded wire only, because solid wire cracks when flexed. The front lifts about 76 cm (2.5 ft), which tilts the board about 47 degrees. Keep the board-side clamp within 10 cm of the hinge: there, a full lift pulls about 8 cm of cable, well inside the loop.
-- **A disconnect at the hinge (optional).** A lever-connector block or a 4-pin plug per vault on the board side lets the board come off completely.
-- **Vault boxes and tank stands are screwed to the board** with every part fastened inside, because they tilt with the board. Use a lidded drip tray or an absorbent pad, not an open tray, since an open tray would dump when the board lifts.
+- **A disconnect at the hinge (optional).** A lever-connector block or a 4-pin plug per tank site on the board side lets the board come off completely.
+- **RTU boxes, valve houses and tank stands are screwed to the board** with every part fastened inside, because they tilt with it. Mounting the RTU boxes on the board, not on the platform floor, means only the pump station feeds cross the hinge. The valve houses' drip trays need lids or an absorbent pad, since an open tray would dump when the board lifts. The board is the hinged top of a framed platform about 7 in (18 cm) deep. Keep each RTU box under about 10 cm deep and never under the return sleeve. Lower the board slowly the first time to check that nothing hits.
 - **A board-down switch** (ZS-001, a lever microswitch at the front edge, closed while the board is down) sits in series with the E-stop in the K1 chain. The pump cannot run while the board is up, so it can't spray water into tilted tanks.
 
 ## Power and hardware interlock wiring
 
 Three hardware interlocks protect the system, and none of them goes through software. The pump runs only while relay K1 is held in, and K1 is held in only while the E-stop is released, the board is down, and the reservoir is above its low-low float. Each tank's fill valve opens only while its own relay K-201 or K-301 is held in by that tank's high-high float. A hacked controller, a crashed RTU or a cut wire can stop the pump or close a valve, but cannot overfill a tank or run the pump dry.
 
-[embedded content: pump power path and hardware interlock]
+*(Interlock diagram widget: see the living doc.)*
 
 RTU-100 can only add a second switch (relay CH1) in AUTO. It can never close K1. The board-down switch ZS-001 sits in series with the E-stop, so the drawing's E-stop box stands for both. Each tank site repeats the pattern: the tank's high-high float holds in K-201 or K-301, and that relay's contact feeds the RTU's fill-valve relay.
 
@@ -60,7 +61,7 @@ RTU-100 can only add a second switch (relay CH1) in AUTO. It can never close K1.
 3. **Permissive bus:** fuse **F2 3A**, then K1 pin 30. K1 pin 87 (normally open) is the permissive bus.
 4. **Hand-Off-Auto (pole A):** permissive bus to the toggle's common. AUTO goes to relay CH1 COM, and CH1 NO goes to pump +. HAND goes straight to pump +. Pump − goes to 0V, with a 1N4007 across the pump.
 5. **Beacon:** fuse **F3 1A**, then relay CH2, then the beacon.
-6. **Vault feeds:** fuse **F4 5A** to Tank A's vault and **F5 5A** to Tank B's vault, each on an 18 AWG pair.
+6. **Tank site feeds:** fuse **F4 5A** to Tank A's RTU box and **F5 5A** to Tank B's RTU box, each on an 18 AWG pair.
 7. **RTU power:** fuse **F6 1A**, then a 12V-to-5V buck converter, then the ESP32's 5V pin and the relay board's JD-VCC.
 8. **Feedback through a 4-channel PC817 module:** input 1 senses the wire after ZS-001 (E-stop released and board down). Input 2 senses the K1 coil (whole chain OK). Input 1 OK without chain OK means LSLL-100 has tripped. Input 3 senses pump + (pump running).
 
@@ -68,7 +69,7 @@ HAND bypasses RTU-100 but not K1, so the presenter can always run the pump local
 
 ### Tank site circuits (RTU-200, and RTU-300 the same)
 
-1. **Feed:** the 5A feed from the pump station lands on a terminal block in the vault. Inline fuses split it: **Fa 2A** fill valve, **Fb 2A** supply valve, **Fc 1A** lights and RTU.
+1. **Feed:** the 5A feed from the pump station lands on a terminal block in the tank RTU box. Inline fuses split it: **Fa 2A** fill valve, **Fb 2A** supply valve, **Fc 1A** lights and RTU.
 2. **Fill interlock (K-201):** Fc side of the feed, then LSHH-201 (closed while dry, opens when wet), then the K-201 coil, then 0V, with a 1N4007 across the coil.
 3. **Fill valve:** Fa, then K-201 pin 30. Pin 87 goes to relay CH1 COM, and CH1 NO goes to XV-201 +. XV-201 − goes to 0V, with a 1N4007 across the coil.
 4. **Supply valve:** Fb, then relay CH2, then XV-202 +. XV-202 − goes to 0V, with a 1N4007 across the coil.
@@ -91,10 +92,10 @@ Cheap float switches are reed switches rated about 10W and 0.5A. The pump draws 
 
 ## Pin assignments
 
-All three RTUs use the same ESP32 DevKitC (WROOM-32) pinout, so one firmware build covers them, with a setting for the site type. The pins avoid the boot-strapping pins 0, 2, 12 and 15. GPIO34 to 39 are input-only and have no internal pull-ups. The controller host (Pi or laptop) uses no GPIO and talks to the RTUs over Modbus TCP only. Tags match Water System v0.3.
+All three RTUs use the same ESP32 DevKitC (WROOM-32) pinout, so one firmware build covers them, with a setting for the site type. The pins avoid the boot-strapping pins 0, 2, 12 and 15. GPIO34 to 39 are input-only and have no internal pull-ups. The OpenPLC host (the Pi) uses no GPIO and talks to the RTUs over Modbus TCP only. Tags match Water System v0.3.
 
 | Tag | Signal | Dir | RTU-100 pump station | RTU-200 / RTU-300 tank site | Wiring and logic |
-| --- | --- | --- | --- | --- | --- |
+|---|---|---|---|---|---|
 | LT-100 / LT-x01 | A02YYUW level, UART2 | In | RX GPIO16, TX GPIO17 | RX GPIO16, TX GPIO17 | 3.3V power. TX to the sensor's RX selects its output mode |
 | P-101 / XV-x01 | Relay CH1 | Out | GPIO25: pump run | GPIO25: fill valve open | HIGH = on |
 | XA-100 / XV-x02 | Relay CH2 | Out | GPIO26: beacon | GPIO26: supply valve open | HIGH = on |
@@ -112,60 +113,107 @@ All three RTUs use the same ESP32 DevKitC (WROOM-32) pinout, so one firmware bui
 
 The relay boards are HIGH-trigger, so the ESP32's weak boot-time pin states leave every output off until the firmware starts. The software thread's I/O map should follow this table. GPIO35 and GPIO39 at the pump station now read the K1 chain and the E-stop, and the dry-run float state is derived from the two.
 
+### OpenPLC slave device map
+
+Each ESP32 runs a small Arduino Modbus TCP server sketch, not the OpenPLC ESP32 runtime, because the level sensors need UART and the flow meter needs pulse counting. The firmware turns those into plain registers. In the OpenPLC Runtime, add the three RTUs under Slave Devices in this order, with each block padded to 8 bits so every RTU starts on a fresh byte. OpenPLC assigns addresses in list order, so confirm them on the Slave Devices page after setup. *(Proposed mapping, guess until tested.)*
+
+| RTU and address | Discrete inputs (%IX) | Coils (%QX) | Input registers (%IW) | Holding register write (%QW) |
+|---|---|---|---|---|
+| RTU-100 pump station, 172.16.3.51 | %IX100.0 HAND, .1 AUTO, .2 Local, .3 K1 chain OK, .4 pump running, .5 E-stop released and board down, .6 to .7 spare | %QX100.0 P-101 run, .1 XA-100 beacon, .2 to .7 spare | %IW100 LT-100 level (mm), %IW101 FT-101 flow (mL/min) | %QW100 heartbeat |
+| RTU-200 Tank A, 172.16.3.52 | %IX101.0 LSL-201, .1 fill valve powered, .2 supply valve powered, .3 LSHH-201 healthy, .4 to .7 spare | %QX101.0 XV-201 fill, .1 XV-202 supply, .2 to .7 spare | %IW102 LT-201 level (mm), %IW103 sensor status | %QW101 heartbeat |
+| RTU-300 Tank B, 172.16.3.53 | %IX102.0 LSL-301, .1 fill valve powered, .2 supply valve powered, .3 LSHH-301 healthy, .4 to .7 spare | %QX102.0 XV-301 fill, .1 XV-302 supply, .2 to .7 spare | %IW104 LT-301 level (mm), %IW105 sensor status | %QW102 heartbeat |
+
+The PLC program increments each heartbeat register every scan. Each RTU's firmware runs its comms-loss failsafe from Water System v0.3 when its heartbeat stops changing: pump off after 2 s at RTU-100, fill valve closed after 5 s at the tank sites. The active-LOW optocoupler inputs are inverted in firmware, so every discrete input reads 1 when its condition is true. The IP addresses follow the v0.3 network proposal, with the OpenPLC Pi at 172.16.3.50.
+
+## Schematics and cable plan
+
+Three drawings, regenerated 5 Dec 2026 for the budget build. The SVG and PNG files are in the team repo under `water/docs/drawings/` and in project files under `water-station/`. They take on two changes the tank thread proposed for scenarios 4 and 5: a HAND fill path that works with the network down, and a hardwired fill-demand signal. Lengths and box sizes are guesses until measured on the real board. Where earlier sections still mention the beacon, LT-100, 5A tank feed fuses or a fuse block, this section and the parts list win.
+
+### Pump station ladder (RTU-100)
+
+![RTU-100 pump station ladder schematic: K1 interlock chain, pump with AUTO and HAND paths, alarm lamp, tank feeds, fill-demand input, logic power](drawings/pump-station-schematic.png)
+
+- **HAND fill.** The HOA HAND throw feeds the pump through D-HAND (1N5408) and also drives a HAND conductor out to both tank sites. The diode stops AUTO from back-feeding that conductor. Because HAND sits after the K1 contact, the E-stop, the board-down switch and LSLL-100 still stop everything in HAND.
+- **Fill demand (FD).** Each tank site sends 12V back on its feed cable whenever its fill valve has power. The two lines are diode-OR'd and land on PC817 IN4, read on GPIO13.
+- **LT-100 dropped.** The reservoir ultrasonic sensor is replaced by LSL-100, a low float at 38 mm wired as a dry contact to GPIO16 with a 10k pull-up. UART2 is no longer needed at RTU-100, and GPIO17 is spare.
+- **Beacon replaced** by XA-100, a 12V LED panel lamp on relay CH2 (GPIO26).
+- **F4 and F5 cut to 3A.** Worst case per tank site is two valves at 1.1A each plus 0.3A of lights.
+
+### Tank site ladder (RTU-200, RTU-300 the same)
+
+![RTU-200 tank site ladder schematic: LSHH relay, HAND relay, fill valve with relay and HAND paths, fill-demand output, supply valve, float-wired service lights, logic power](drawings/tank-site-schematic.png)
+
+- K-HAND-A (K-HAND-B at Tank B) is wired in parallel with relay CH1, after the K-201 contact. LSHH therefore still cuts the fill valve in HAND.
+- The FD output is taken from the fill valve's supply node through a 1N4148. It is high only while that valve actually has power.
+- The service lights still come on only while the tank is above its emergency floor and the supply valve has power. This is the hardware truth source the "screen lies" scenario relies on.
+
+### Interconnect plan and cable schedule
+
+![Plan view of the board with reservoir, pump station, Tank A and Tank B, RTU boxes, valve houses, cable routes W-A and W-B through the back-rail grommet, and a cable schedule table](drawings/interconnect-plan.png)
+
+| Enclosure | Outside size (guess) | Where |
+|---|---|---|
+| Pump station box (RTU-100, relays, fuses, HOA, L/R, E-stop on the lid) | 20 x 15 x 7.5 cm | Shelf above the reservoir, back-left, off the board |
+| Tank RTU box (RTU-200, RTU-300) | 15 x 10 x 6 cm | Screwed to the plywood underside below each tower. This leaves about 10 cm clear in the roughly 16 cm cavity. Never under the return sleeve. |
+| Valve house (fill and supply valve) | 10 x 8 x 7 cm lidded drip tray (Water System v0.4) | On the surface beside each tower, printed in PETG or ASA |
+
+Feed cables W-A and W-B are 4-core 18 AWG: red +12V, black 0V, white HAND, green FD. At 2.5A over 2.6 m the drop is about 0.27V. Both cross the hinge through one grommet in the back rail, with a 20 cm service loop clamped within 10 cm of the hinge.
+
+OpenPLC map changes: %IW101 (reservoir level) is removed. Fill demand and LSL-100 become two more discrete inputs on RTU-100's %IX100 byte.
+
 ## Parts list
 
-The full water system comes to about $395, with the presenter laptop as the controller and the RTUs on Wi-Fi. Wired Ethernet adds $15 and a dedicated Pi controller adds about $90. Prices marked "sourced" come from a vendor page checked on 5 Dec 2026. The rest are guesses from typical listings and should be checked before ordering. Nothing has been bought.
+This is the budget build. It comes to about **$315 if the legacy Water Pi (172.16.3.50 in the old docs) can be reused**, or about **$375 with a new Raspberry Pi 4 1GB kit**. The RTUs are on Wi-Fi; wired Ethernet adds $15. Prices marked "sourced" come from a vendor page checked on 5 Dec 2026. The rest are guesses from typical listings. Pi prices rose several times in 2025 and 2026, so the Pi line is the least certain. Nothing has been bought.
 
 | # | Item | Qty | Est. cost | Price basis | Notes |
-| --- | --- | --- | --- | --- | --- |
+|---|---|---|---|---|---|
 | 1 | ESP32 DevKitC (WROOM-32) | 3 | $24 | guess | One per RTU |
 | 2 | 12V-to-5V buck converter, 1A or more | 3 | $8 | guess | Powers each ESP32 and relay board |
-| 3 | 2-channel 5V relay board, optocoupled, HIGH/LOW trigger jumper | 3 | $12 | guess | Must have the trigger and JD-VCC jumpers |
-| 4 | 4-channel PC817 optocoupler module, 12V input | 3 | $15 | guess | Feedback inputs at each site |
-| 5 | 12V 5-pin automotive relay with socket | 3 | $8 | guess | K1, K-201, K-301. Usually a 5-pack |
-| 6 | Logic-level N-MOSFET module | 2 | $6 | guess | Service lights, one per sector |
-| 7 | 12V brushless submersible pump, about 240 L/h | 1 | $12 | guess | Throttled to about 1.5 L/min |
-| 8 | 12V NC direct-acting solenoid valve, zero minimum pressure, 1/4 in | 4 | $44 | [sourced](https://morebeer.com/products/solenoid-valve-duotight-compatible-12v-0115-psi-635-mm), out of stock | $10.99 each, 1.1A each. Check continuous-duty rating |
-| 9 | Vertical float switches, reversible NO/NC, 10W 0.5A | 5 | $15 | guess | LSLL-100, LSL and LSHH on each tank |
-| 10 | [DFRobot A02YYUW ultrasonic sensor](https://www.dfrobot.com/product-1935.html) | 3 | $47.70 | sourced | $15.90 each, 3 cm blind zone |
-| 11 | YF-S401 flow sensor | 1 | $8 | guess | 0.3 to 6 L/min |
-| 12 | Clear tub, about 40 x 30 x 10 cm | 1 | $10 | guess | T-100 reservoir |
-| 13 | Clear food-safe containers with lids, about 12 x 12 x 16 cm | 2 | $10 | guess | T-200 and T-300 |
-| 14 | Tubing, bulkheads, tees, 3 needle valves, 10 mm overflow tube, clips | 1 | $30 | guess |  |
-| 15 | Tank stands and pipe bridge | 1 | $10 | guess | Dowel or acrylic |
-| 16 | Drip trays | 3 | $12 | guess | Under the reservoir and each vault |
-| 17 | 12V 10A DC power supply | 1 | $20 | guess |  |
-| 18 | 6-way blade fuse block, inline holders, fuse assortment | 1 | $14 | guess | F1 to F6 at the pump station, Fa to Fc in each vault |
-| 19 | DPDT ON-OFF-ON toggle, 6A | 1 | $6 | guess | Hand-Off-Auto |
-| 20 | SPST toggle | 1 | $3 | guess | Local/Remote |
-| 21 | 22 mm mushroom E-stop, NC contact | 1 | $9 | guess |  |
-| 22 | 1N4007 diodes and resistor kit | 1 | $6 | guess | Diodes on the pump, 4 valves and 3 relay coils |
-| 23 | 18 and 22 AWG wire, lever connectors, ferrules, adhesive cable clips | 1 | $20 | guess | About 4 m of runs under the board |
-| 24 | Small enclosures | 3 | $20 | guess | Pump station box and two vault boxes |
-| 25 | 12V beacon or buzzer | 1 | $10 | guess | Optional |
-| 26 | 12V LED strings for the service lights | 2 | $12 | guess | Keep each under 0.3A |
-| 27 | W5500 Ethernet module | 3 | $15 | guess | Only if the RTUs are wired |
-| 28 | [Raspberry Pi 4, 2GB](https://www.omgubuntu.co.uk/2026/10/raspberry-pi-2gb-costs-how-much-now), PSU, microSD, case | 1 | $89.50 | Pi sourced ($67.50), rest guess | Only if the laptop doesn't run the controller |
-| 29 | Lever microswitch, closed while the board is down (ZS-001) | 1 | $3 | guess | In the K1 chain. Included in every total |
+| 3 | 2-channel 5V relay board, optocoupled, HIGH trigger | 3 | $12 | guess | Pump and lamp, or fill and supply valve |
+| 4 | 4-channel PC817 optocoupler input module | 3 | $15 | guess | RTU-100 IN4 is now fill demand |
+| 5 | 12V 5-pin automotive relay, 5-pack | 1 | $8 | guess | All five used: K1, K-201, K-301, K-HAND-A, K-HAND-B |
+| 6 | IRLZ44N logic-level MOSFET | 2 | $6 | guess | Service light switch at each tank |
+| 7 | 12V brushless submersible pump | 1 | $12 | guess | Throttled to about 1.5 L/min |
+| 8 | 12V NC zero-pressure solenoid valve | 4 | $44 | sourced, out of stock | Fill and supply valve per tank |
+| 9 | Float switches, 10-pack | 1 | $12 | guess | 6 used: LSLL-100, LSL-100, LSHH-201/301, LSL-201/301 |
+| 10 | A02YYUW ultrasonic level sensor | 2 | $31.80 | sourced ($15.90 each) | Tanks only; LT-100 dropped |
+| 11 | YF-S401 flow sensor | 1 | $8 | guess | Pump discharge |
+| 12 | Reservoir tub, about 40 x 30 x 10 cm, with lid | 1 | $10 | guess |  |
+| 13 | Tank liners (clear food container or acrylic tube) | 2 | $10 | guess | Wet vessel inside each printed tower |
+| 14 | Tubing and fittings | 1 lot | $22 | guess | Trimmed from $30 |
+| 15 | Towers, stands, pipe bridge, valve houses, RTU boxes |  | $0 | guess | 3D printed in PETG from filament on hand |
+| 16 | Drip trays (small food containers) | 2 | $6 | guess | Under each valve house |
+| 17 | 12V 10A power supply | 1 | $20 | guess | Worst case about 5A now |
+| 18 | Inline blade fuse holders and fuses | 12 | $10 | guess | F1 to F6, plus Fa, Fb and Fc at each tank. Replaces the fuse block |
+| 19 | HOA 3-position DPDT switch | 1 | $6 | guess |  |
+| 20 | Local/Remote SPST switch | 1 | $3 | guess |  |
+| 21 | E-stop, NC, twist release | 1 | $9 | guess |  |
+| 22 | Diodes and resistors (1N4007, 1N5408, 1N4148, dividers, pull-ups) | 1 lot | $6 | guess |  |
+| 23 | Wire: 4-core 18 AWG about 5 m, plus hookup wire | 1 lot | $20 | guess | See the cable schedule |
+| 24 | XA-100 12V LED panel lamp | 1 | $3 | guess | Replaces the $10 beacon |
+| 25 | LEDs for service lights | 1 pack | $6 | guess | Keep each string under 0.3A |
+| 26 | Lever microswitch ZS-001, closed while the board is down | 1 | $3 | guess | In the K1 chain |
+| 27 | W5500 Ethernet module (optional) | 3 | $15 | guess | Only if the RTUs are wired |
+| 28 | OpenPLC host | 1 | $0 or about $60 | guess | Reuse the legacy Water Pi, or a Pi 4 1GB with PSU and microSD |
 
 | Build | Total |
-| --- | --- |
-| Items 1 to 26 and 29 (laptop controller, Wi-Fi) | about $395 |
-| Plus wired Ethernet (item 27) | about $410 |
-| Plus a Pi controller (item 28) | about $484 to $499 |
+|---|---|
+| Items 1 to 26, legacy Water Pi reused, RTUs on Wi-Fi | about $315 |
+| Same with a new Pi 4 1GB kit | about $375 |
+| Plus wired Ethernet (item 27) | about $390 |
 
-Ways to cut cost: make the two sector supply valves manual (saves about $22, but loses the "isolate a sector" scenario), drop LT-100 (saves $15.90, but loses the inventory balance check), or drop the beacon ($10).
+Cuts considered and not taken: one ESP32 instead of three saves about $16 but removes the three field devices the attack scenarios use. Manual supply valves save $22 but lose the "isolate a sector" scenario. Running OpenPLC on the HMI laptop saves the Pi but breaks the loss-of-supervision demo, because killing the HMI would also kill the controller.
 
 ## Safety notes
 
 - **Mains stays in the wall adapters.** Plug the 12V supply and the controller into a GFCI power strip. Nothing on the model or under the board runs above 12V DC.
-- **Fuse at the source, then at each branch.** F1 10A sits right at the supply's output. F2 to F6 protect the pump, beacon, vault feeds and RTU, and Fa to Fc protect each valve and the lights inside the vaults.
-- **Load budget.** Worst case, with both tanks filling during a fire-reserve call: pump about 1A *(guess)*, four valves 4.4A, three relay coils 0.45A, LEDs about 0.6A, beacon and logic about 0.5A. That totals about 7A, 70% of the 10A supply. Each vault draws under 3A, inside its 5A fuse.
-- **Wire sizes.** 18 AWG for the 12V bus, pump and vault feeds, 22 AWG for signals. Ferrules on stranded wire in screw terminals.
+- **Fuse at the source, then at each branch.** F1 10A sits right at the supply's output. F2 to F6 protect the pump, beacon, tank site feeds and RTU, and Fa to Fc protect each valve and the lights at each tank site.
+- **Load budget.** Worst case, with both tanks filling during a fire-reserve call: pump about 1A *(guess)*, four valves 4.4A, three relay coils 0.45A, LEDs about 0.6A, beacon and logic about 0.5A. That totals about 7A, 70% of the 10A supply. Each tank site draws under 3A, inside its 5A fuse.
+- **Wire sizes.** 18 AWG for the 12V bus, pump, tank site feeds and valve leads, 22 AWG for signals. Ferrules on stranded wire in screw terminals.
 - **Flyback diodes** on the pump, all four valves and all three relay coils.
-- **Valve coil heat.** The two supply valves stay energized for the whole demo at about 13W each. Confirm they are rated for continuous duty, and give each vault box ventilation slots.
+- **Valve coil heat.** The two supply valves stay energized for the whole demo at about 13W each. Confirm they are rated for continuous duty, and give each valve house ventilation slots. Print the valve houses in PETG or ASA rather than PLA, because PLA softens around 55 to 60 °C and a 13W coil in a closed house could get that warm (guess, check with a thermometer on the first long run).
 - **Fail-safe defaults.** All valves are normally closed, relay boards are HIGH-trigger, and K1, K-201 and K-301 are normally open. Loss of power, a crashed RTU or a cut wire leaves the pump off and the fill valves shut.
-- **Water under the board.** Each vault box sits above its drip tray, and every cable runs above the tubing, never below it. Float and sensor leads get a drip loop before entering a box. Before lifting the board, set Hand-Off-Auto to OFF. The board-down switch stops the pump anyway, and the tank draining steps are in Water System v0.3.
+- **Water under the board.** Each valve house sits in a lidded drip tray on the surface. Inside the platform, no RTU box or cable sits under the return sleeve. Float and sensor leads get a drip loop before entering a box. Before lifting the board, set Hand-Off-Auto to OFF. The board-down switch stops the pump anyway, and the tank draining steps are in Water System v0.3.
 - **Test the interlocks before every demo.** In HAND, lift the LSLL-100 float out of the water: the pump must stop. Press the E-stop: the pump must stop. With a fill valve commanded open, lift that tank's LSHH float: the valve must close.
 - **Demo network.** Modbus TCP has no authentication. Keep the RTUs and controller on the isolated demo network, never on venue Wi-Fi. If the RTUs use Wi-Fi, give them their own access point on the water VLAN.
 
@@ -182,7 +230,7 @@ Questions for Greg:
 
 - [ ] Which edge of the board faces the audience?
 - [ ] Is there 30 x 40 cm free on the table beside the back-left corner for the reservoir, plus a shelf above it for the pump station box?
-- [ ] Should the controller run on the presenter laptop or on its own Pi ($90)?
 - [ ] Should the RTUs connect by Wi-Fi, or by wired Ethernet ($15 more) so the legacy VLAN 30 switch ports and the monitoring mirror port see their traffic?
-- [ ] Python or OpenPLC for the controller? The software thread has a working Python version.
 - [ ] Should the high-high trips latch until someone presses a reset button, like a real safety system? The draft resets by itself when the level drops.
+- [ ] Is the legacy Water Pi (172.16.3.50) still around and working? Reusing it as the OpenPLC host saves about $60.
+- [ ] Is PETG or ASA filament on hand for the towers, valve houses and RTU boxes?
