@@ -122,12 +122,12 @@ Each site is its own RTU (an ESP32 running Modbus TCP), as real tank sites are r
 | Tag | Type | Signal |
 |---|---|---|
 | LT-100 | A02YYUW ultrasonic, reservoir level | UART |
-| LSLL-100 | Float, low-low | DI, and hard-wired in the pump enable chain |
+| LSLL-100 | Float, low-low | Hard-wired in the pump enable chain; state derived from XS-101 |
 | FT-101 | YF-S401 flow meter | Pulse DI |
 | YS-101 | Pump running feedback (current sense or K1 auxiliary contact) | DI |
 | HS-101 | Hand-Off-Auto switch (Hand and Auto contacts) | 2 DI |
 | HS-102 | Local/Remote switch | DI |
-| XS-101 | E-stop / K1 healthy | DI |
+| XS-101 | E-stop alone (GPIO39) and the whole K1 chain (GPIO35). LSLL state is derived: E-stop OK but chain not OK means the float tripped | 2 DI |
 | P-101 | Pump run command | DO (relay) |
 | XA-100 | Alarm beacon | DO |
 
@@ -137,12 +137,12 @@ Each site is its own RTU (an ESP32 running Modbus TCP), as real tank sites are r
 |---|---|---|
 | LT-201 / LT-301 | A02YYUW ultrasonic | UART |
 | LSL-201 / LSL-301 | Float at 16 mm (emergency floor), which also switches the service lights | DI through an optocoupler |
-| LSHH-201 / LSHH-301 | Float at 110 mm whose contact opens when wet, in series with the fill-valve coil | Hard-wired; the RTU reads the coil voltage after the float as "fill valve powered" (DI) |
+| LSHH-201 / LSHH-301 | Float at 110 mm whose contact opens when wet. It drives relay K-201 / K-301, whose contact feeds the fill-valve coil (the float's reed is rated 0.5 A and the valve draws about 1.1 A) | Hard-wired. DIs: GPIO35 "LSHH healthy" and GPIO33 "fill valve powered"; GPIO34 reads "supply valve powered" |
 | XV-201 / XV-301 | Fill valve | DO |
 | XV-202 / XV-302 | Sector supply valve | DO |
 | XL-202 / XL-302 | Service lights (LEDs in that half's buildings) | Hard-wired: valve coil supply, then LSL float, then LEDs. On only if the valve is powered open and the tank is above its emergency floor |
 
-Totals: 3 ultrasonic sensors, 5 floats, 4 solenoid valves, 1 flow meter, 7 relay outputs.
+Totals: 3 ultrasonic sensors, 5 floats, 4 solenoid valves (about 1.1 A each), 1 flow meter, 7 relay outputs, plus HH relays K-201 and K-301. The 12 V supply is 10 A, because the worst-case load is about 7 A with all four valves open. Circuits, pins and the full parts list (about $392 with a laptop controller on Wi-Fi) are in the wiring plan.
 
 ## Control philosophy (for the software thread)
 
@@ -190,7 +190,7 @@ Totals: 3 ultrasonic sensors, 5 floats, 4 solenoid valves, 1 flow meter, 7 relay
 
 | Hazard | Control | Alarm | Independent hardware | Passive |
 |---|---|---|---|---|
-| Tank overfill | Fill stop at 95 mm | High alarm at 102 mm | LSHH float cuts the fill-valve coil at 110 mm | Overflow at 120 mm to the reservoir, then the vault drip tray |
+| Tank overfill | Fill stop at 95 mm | High alarm at 102 mm | LSHH float drops relay K-201 / K-301, cutting the fill-valve coil at 110 mm | Overflow at 120 mm to the reservoir, then the vault drip tray |
 | Pump dry run | Low-low stop at 38 mm | Low alarm at 42 mm | LSLL float in the K1 chain at 32 mm | Sizing: only a leak can take the level that low |
 | Dead-head | Pump stops with no fill valve open | No-flow alarm | – | 2 mm bypass orifice |
 | Leak or spill | Inventory balance | Reservoir low alarm | E-stop | Drip trays under the reservoir and each vault, GFCI strip, 12 V only, electronics above the water |
