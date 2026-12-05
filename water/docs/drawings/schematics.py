@@ -52,7 +52,8 @@ def pump_station(path):
         nd=kc.end; d.add(elm.Dot().at(nd))
         d.add(elm.Switch().right().label('HOA A: AUTO', loc='top'))
         ch1=d.add(elm.Switch().right().label('Relay CH1 NO\nGPIO25 run', loc='top'))
-        pp=ch1.end; d.add(elm.Dot().at(pp))
+        d.add(elm.Line().right(2.6))
+        pp=(ch1.end[0]+2.6, ch1.end[1]); d.add(elm.Dot().at(pp))
         d.add(elm.Line().at(pp).right(1.0))
         m=d.add(elm.Motor().right().label('P-101 pump', loc='bottom'))
         finish(d,m.end,X,y)
@@ -63,7 +64,8 @@ def pump_station(path):
         d.add(elm.Line().at(nd).to((nd[0],hy)))
         h=d.add(elm.Switch().at((nd[0],hy)).right().label('HOA A: HAND', loc='bottom'))
         hn=h.end; d.add(elm.Dot().at(hn))
-        dd=d.add(elm.Diode().at(hn).right().label('D-HAND\n1N5408', loc='bottom', fontsize=9))
+        kfd=d.add(elm.Switch().at(hn).right().label('K-FD contact', loc='bottom', fontsize=9))
+        dd=d.add(elm.Diode().right().label('D-HAND\n1N5408', loc='bottom', fontsize=9))
         d.add(elm.Line().at(dd.end).to((pp[0],hy)))
         d.add(elm.Line().at((pp[0],hy)).to(pp))
         # HAND conductor out
@@ -91,7 +93,12 @@ def pump_station(path):
         d.add(elm.Line().at((3.5,y)).right(3.0))
         opt=6.5; box(d,opt,y-0.7,opt+5,y+0.7,'PC817 IN4 (1k on module)',9)
         d.add(elm.Line().at((opt+5,y)).to((X,y))); d.add(elm.Dot().at((X,y)))
-        d.add(elm.Label().at((opt+2.5,y-1.3)).label('-> GPIO13 "a tank wants water"', fontsize=9, color=BLUE))
+        d.add(elm.Label().at((opt+5.3,y+0.35)).label('-> GPIO13 "a tank wants water"', fontsize=9, color=BLUE, halign='left'))
+        d.add(elm.Dot().at((5.0,y)))
+        d.add(elm.Line().at((5.0,y)).down(1.6))
+        d.add(elm.Line().at((5.0,y-1.6)).right(3.0))
+        kf=d.add(elm.Inductor2(loops=3).right().label('K-FD coil (HAND dead-head guard)', loc='bottom', fontsize=9))
+        d.add(elm.Line().at(kf.end).to((X,y-1.6))); d.add(elm.Dot().at((X,y-1.6)))
         # 7 logic power
         y=-24.6; start(d,y,'7')
         f6=d.add(elm.Fuse().right().label('F6 1A', loc='top'))
@@ -102,6 +109,7 @@ def pump_station(path):
         d.add(elm.Line().at((x0+2.1,y-2.1)).to((X,y-2.1))); d.add(elm.Dot().at((X,y-2.1)))
         note(d,-29.0,'Dry contacts to 3.3V logic (10k pull-up, 100 nF): HOA AUTO GPIO32, HOA HAND GPIO33, Local/Remote GPIO34, LSL-100 reservoir low float GPIO16.')
         note(d,-29.9,'Any one of E-stop, ZS-001 or LSLL-100 opening drops K1: pump stops in AUTO and HAND, and the HAND conductor goes dead so both HAND fill relays drop too.')
+        note(d,-31.7,'K-FD: in HAND the pump runs only while some fill valve has power, so it stops (no dead-head) once both towers reach LSHH.')
         note(d,-30.8,'D-HAND stops AUTO from back-feeding the HAND conductor. F4/F5 cut to 3A each (worst case per site: 2 valves 2.2A + lights 0.3A).')
 
 def tank_site(path):
@@ -147,7 +155,7 @@ def tank_site(path):
         d.add(elm.Line().at(vn).up(1.6).color(BLUE).linestyle('--'))
         d.add(elm.Label().at((vn[0]+0.2,y+1.9)).label('PC817 IN1: fill valve powered -> GPIO33', fontsize=9, color=BLUE, halign='left'))
         d.add(elm.Line().at(vn).down(4.4))
-        fd=d.add(elm.Diode().at((vn[0],y-4.4)).right().label('D-FD 1N4148', loc='bottom', fontsize=9))
+        fd=d.add(elm.Diode().at((vn[0],y-4.4)).right().label('D-FD 1N4007', loc='bottom', fontsize=9))
         box(d,fd.end[0],y-4.85,fd.end[0]+1.6,y-3.95,'FD',9)
         d.add(elm.Label().at((fd.end[0]+2.0,y-4.4)).label('to pump station IN4 (GPIO13)', fontsize=9, halign='left'))
         # 4 supply valve
