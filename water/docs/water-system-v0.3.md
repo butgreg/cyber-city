@@ -29,13 +29,20 @@ Placement image: `water/docs/water-system-v0.3-placement.png` in the repo (also 
 | T-300 Tank B, Sector B (east half) | Infield east, X 104 to 119, Z 13 to 29, between B2/B8 and the right curve | 15 × 16 cm stand | As Tank A | Elevated tank |
 | Valve vaults (XV fill, XV supply, needle valve, RTU-200/300) | Under the board directly below each tank, with a small drip tray | – | – | Real tanks have a valve vault beside them. A small model valve house on the surface is an option |
 
-**Fill main (visible).** Clear tubing about 6 mm ID runs from the pump up onto the board at the back-left corner. It crosses the track on a pipe bridge near X 8, Z 53, then runs along the back of the infield behind B1 and B2 (Z about 50, which the scan shows is clear). Branches drop south to each tank. **GUESS:** the bridge needs about 8 cm of clearance above the rails for HO scale. Measure the tallest rolling stock.
+**Fill main (visible).** Clear tubing about 6 mm ID runs from the pump up onto the board at the back-left corner. It crosses the track on a pipe bridge near X 8, Z 53, then runs along the back of the infield behind B1 and B2 (Z about 50, which the scan shows is clear). Branches drop south to each tank. **GUESS:** the railroad is 1:67 scale. A real 7 m (23 ft) rail clearance scales to about 105 mm, so give the bridge at least 11 cm above the railhead, and check it against the tallest car.
 
-**Returns and overflows (hidden).** Each tank's demand line and overflow drop through a hole in the board beside the tank. They run under the board to the back-left edge and into the reservoir. Each line must fall all the way: from about 13 cm above the table under the board to about 9 cm at the reservoir inlet. That is about 4 cm over 1.4 m for Tank B (about 3 %), so clip the tubing to the underside every 20 cm. This crosses under the railroad like a real utility line in a casing. **GUESS:** the board is open underneath, about 2 cm thick, with about 13 cm of space below.
+**Returns and overflows (hidden).** Each tank's demand line and overflow drop through a hole in the board beside the tank. They run under the board to the back-left edge and into the reservoir. Each line must fall all the way: from about 13 cm above the table under the board to about 9 cm at the reservoir inlet. That is about 4 cm over 1.4 m for Tank B (about 3 %), so clip the tubing to the underside every 20 cm. This crosses under the railroad like a real utility line in a casing. **GUESS:** the board is about 2 cm thick, with about 13 cm of space below. The board is confirmed open underneath.
 
 **Sightlines.** The tanks are about 25 cm tall against buildings of 4-13 cm, so they read as the town's water towers. They stand at the west and east ends of the infield, so they do not hide the main buildings from the front edge. **GUESS:** the audience faces the front edge.
 
 **Stability.** A full tank weighs about 1.9 kg at 8 cm above the board. Screw the stand to the board.
+
+**Lifting the board.** The board is hinged and lifts at the front, so the tanks, the valve vaults and the tank RTUs (all mounted on the board) move with it. This sets four rules:
+
+- **Drain before lifting.** Tilting a tank full of water spills it through the vent and overflow. Before lifting, close both fill valves and leave the supply valves open until both tanks reach their emergency floor (about 4 minutes).
+- **Board-down switch ZS-001.** A switch that is closed while the board is down sits in the K1 chain between the E-stop and LSLL-100, so the pump cannot run while the board is up. RTU-100 GPIO39 reads "E-stop released and board down", so the HMI can show it.
+- **Flexible lines at the hinge.** Every tube and cable crossing from the board to the table passes near the back-left end of the hinge line, close to the reservoir, with a soft silicone loop or drip loop that allows the full lift angle. The rigid runs stay clipped under the board and lift with it.
+- **Slope is fine when lifted.** Lifting the front makes the returns fall more steeply toward the back, so they still drain.
 
 ## Hydraulic design
 
@@ -127,7 +134,7 @@ Each site is its own RTU (an ESP32 running Modbus TCP), as real tank sites are r
 | YS-101 | Pump running feedback (current sense or K1 auxiliary contact) | DI |
 | HS-101 | Hand-Off-Auto switch (Hand and Auto contacts) | 2 DI |
 | HS-102 | Local/Remote switch | DI |
-| XS-101 | E-stop alone (GPIO39) and the whole K1 chain (GPIO35). LSLL state is derived: E-stop OK but chain not OK means the float tripped | 2 DI |
+| XS-101 | E-stop released and board down via ZS-001 (GPIO39), and the whole K1 chain (GPIO35). The LSLL state is derived: if GPIO39 is OK but the chain is not, the float tripped | 2 DI |
 | P-101 | Pump run command | DO (relay) |
 | XA-100 | Alarm beacon | DO |
 
@@ -193,6 +200,7 @@ Totals: 3 ultrasonic sensors, 5 floats, 4 solenoid valves (about 1.1 A each), 1 
 | Tank overfill | Fill stop at 95 mm | High alarm at 102 mm | LSHH float drops relay K-201 / K-301, cutting the fill-valve coil at 110 mm | Overflow at 120 mm to the reservoir, then the vault drip tray |
 | Pump dry run | Low-low stop at 38 mm | Low alarm at 42 mm | LSLL float in the K1 chain at 32 mm | Sizing: only a leak can take the level that low |
 | Dead-head | Pump stops with no fill valve open | No-flow alarm | – | 2 mm bypass orifice |
+| Board lifted with water in the tanks | Drain-before-lift procedure | HMI shows board up (GPIO39) | ZS-001 board-down switch in the K1 chain stops the pump | Lidded tanks, drip trays, flexible lines at the hinge |
 | Leak or spill | Inventory balance | Reservoir low alarm | E-stop | Drip trays under the reservoir and each vault, GFCI strip, 12 V only, electronics above the water |
 
 ## Network (proposal, aligned with the legacy plan)
@@ -235,13 +243,13 @@ Ways to cut cost:
 3. **Overflow capacity:** force a fill valve open (HAND, with the HH float jumpered out) and confirm the overflow keeps up with the pump. Remove the jumper afterwards.
 4. **HH trip:** lift each HH float and confirm its fill valve closes while the RTU still commands it open.
 5. **Dry-run trip:** lower the reservoir and confirm the LSLL float stops the pump in AUTO and in HAND.
-6. **Pipe bridge:** run the longest train over the crossing at full speed.
+6. **Pipe bridge:** run the longest train over the crossing at full speed. Then, with the tanks drained, lift the board to its full angle and confirm that no hinge-line tube kinks or pulls off, no cable goes tight, and ZS-001 stops the pump.
 7. **Inventory and demand calibration:** record V100 + V200 + V300 at three states. Record each needle valve's flow at 80 mm and at 20 mm for the simulator.
 
 ## Decisions for Greg
 
-1. **Under the board:** is it open underneath? How thick is the board, and how much space is below it? The hidden returns depend on this.
-2. **Railroad scale:** which scale is the railroad, and how tall is the tallest car? This sets the pipe bridge clearance. Or would you rather hide the fill main under the board too?
+1. **Under the board:** answered: it is open underneath and lifts at the front on a hinge. Still to measure: board thickness, space below it, and the full lift angle.
+2. **Railroad scale:** answered: 1:67, so the bridge needs at least 11 cm above the railhead. Still to measure: the tallest car.
 3. **Sectors:** is the west/east split right (west: B1, B4, B7; east: B2, B3, B5, B6, B8), and which sector fills first?
 4. **Reservoir footprint:** is there room for 30 × 40 cm on the table at the back-left?
 5. **Network:** legacy 172.16.3.0/24 or the 192.168.50.x draft?
