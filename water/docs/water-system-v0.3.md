@@ -27,16 +27,16 @@ Placement image: `water/docs/water-system-v0.3-placement.png` in the repo (also 
 | RTU-100 + 12 V supply | Shelf above the reservoir, out of any drip path | – | – | Pump station |
 | T-200 Tank A, Sector A (west half) | Infield west, X 6 to 21, Z 13 to 29, between the left curve and B1/B4 | 15 × 16 cm stand | Tank floor 8 cm above the board, top about 25 cm | Elevated tank |
 | T-300 Tank B, Sector B (east half) | Infield east, X 104 to 119, Z 13 to 29, between B2/B8 and the right curve | 15 × 16 cm stand | As Tank A | Elevated tank |
-| Valve vaults (XV fill, XV supply, needle valve, RTU-200/300) | Under the board directly below each tank, with a small drip tray | – | – | Real tanks have a valve vault beside them. A small model valve house on the surface is an option |
+| Valve vaults (XV fill, XV supply, needle valve, RTU-200/300) | On the surface in a small model valve house beside each tower, with a drip tray. The tank RTU sits dry inside the platform box below | – | – | Real tanks have a valve vault or house beside them. Keeping valves out of the platform box keeps water away from the electronics |
 
 **Fill main (visible).** Clear tubing about 6 mm ID runs from the pump up onto the board at the back-left corner. It crosses the track on a pipe bridge near X 8, Z 53, then runs along the back of the infield behind B1 and B2 (Z about 50, which the scan shows is clear). Branches drop south to each tank. **GUESS:** the railroad is 1:67 scale. A real 7 m (23 ft) rail clearance scales to about 105 mm, so give the bridge at least 11 cm above the railhead, and check it against the tallest car.
 
-**Returns and overflows (hidden).** Each tank's demand line and overflow drop through a hole in the board beside the tank. They run under the board to the back-left edge and into the reservoir. Each line must fall all the way: from about 13 cm above the table under the board to about 9 cm at the reservoir inlet. That is about 4 cm over 1.4 m for Tank B (about 3 %), so clip the tubing to the underside every 20 cm. This crosses under the railroad like a real utility line in a casing. **GUESS:** the exact location and height of the control box under the board. Confirmed: the board is 3/4 in (19 mm) plywood with a grass finish, open underneath, with about 13 cm of space below it. The control components sit in a box under the board, about two 2x4s tall.
+**Returns and overflows (hidden).** Each tank's demand line and overflow drop through a hole in the board beside the tank. They run under the board to the back-left edge and into the reservoir. Each line must fall all the way: from about 16 cm above the table just under the board to about 9 cm at the reservoir inlet. That is about 7 cm over 1.4 m for Tank B (about 5 %), so clip the tubing to the underside every 20 cm. This crosses under the railroad like a real utility line in a casing. **GUESS:** the exact exit point through the back rail. Confirmed: the platform is a 2x4 frame box about 7 in (18 cm) deep. The board, 3/4 in (19 mm) plywood with a grass finish, is its hinged top. The control components live inside that box, so the under-board space is the electrical enclosure.
 
-**Keep water away from the control box.** The control components share the space under the board, so the water lines follow the rule real plants use: no water line runs above or beside electrical equipment.
+**Keep water away from the control box.** The space under the board is the control enclosure, so the water side follows the rule real plants use: keep water out of the electrical room. No valve, fitting or joint goes inside the box. Only continuous tube runs pass through it, inside a sleeve.
 
-- Route every return, overflow and fill line around the control box footprint, at least 10 cm from it, and never over its top.
-- Where a line has to pass near the box, put it in a sleeve or a small gutter that drains toward the reservoir side.
+- Move the valve vaults onto the surface: each tower gets a small model valve house beside it, holding XV-x01, XV-x02, the needle valve and their drip tray. Only their wires go down into the box, to the tank RTU, which stays dry inside the box.
+- Inside the box, the return and overflow tubes from each tower run in one continuous sleeve (about 25 mm flexible conduit), clipped under the board with a steady fall to the back-left. They leave through a notch at the top of the back rail, near the hinge, with the 25 cm service loop. A leak then runs down the sleeve and out of the box toward the reservoir, not onto the electronics. Mount the electronics on the box floor or side rails, never directly under a sleeve.
 - Each valve vault keeps its own drip tray, and a short water-sensing strip on the box lid can feed a spare RTU input as a leak alarm (optional).
 - Drill holes through the plywood with a 1-2 mm gap around the tube and seal them with silicone, so spills on the grass surface don't run down the tubes.
 - 19 mm plywood takes wood screws well, so screw the tower legs through it with washers underneath rather than into the grass layer alone.
@@ -45,7 +45,7 @@ Placement image: `water/docs/water-system-v0.3-placement.png` in the repo (also 
 
 **Stability.** A full tank weighs about 1.9 kg at 8 cm above the board. Screw the stand to the board.
 
-**Lifting the board.** The board is hinged and lifts at the front, so the tanks, the valve vaults and the tank RTUs (all mounted on the board) move with it. This sets four rules:
+**Lifting the board.** The board is hinged and lifts at the front, so the tanks, the valve houses and the water sleeves (all mounted on the board) move with it. This sets four rules:
 
 - **Drain before lifting.** The front lifts about 76 cm (2.5 ft), which tilts the board about 47 degrees and raises the tanks 35-45 cm. At that angle even the emergency reserve spills through the vent and overflow. Before lifting, close both fill valves and leave the supply valves open until both tanks are empty (about 6-8 minutes, because flow slows as the head drops). Then confirm the tanks are empty by eye. Strap each tank to its stand and bolt the stand through the board, so it holds at 47 degrees.
 - **Board-down switch ZS-001.** A switch that is closed while the board is down sits in the K1 chain between the E-stop and LSLL-100, so the pump cannot run while the board is up. RTU-100 GPIO39 reads "E-stop released and board down", so the HMI can show it.
@@ -59,7 +59,7 @@ Placement image: `water/docs/water-system-v0.3-placement.png` in the repo (also 
 1. P-101 in T-100 pumps through HV-101 (throttle) to a tee.
 2. The tee has a 2 mm minimum-flow bypass back to T-100.
 3. Next come FT-101 (flow meter) and the fill main, with the pipe bridge over the track.
-4. Inside the city the main tees to XV-201 (Tank A) and XV-301 (Tank B). The fill valves sit in the valve vault under each tank, and a short riser runs up the stand.
+4. Inside the city the main tees to XV-201 (Tank A) and XV-301 (Tank B). The fill valves sit in the valve house beside each tower, and a short riser runs up the stand.
 5. Each tank inlet enters from the top, ending above the overflow lip. The air gap stops back-siphoning.
 6. Each tank's bottom outlet runs through HV-x03 (needle valve, the sector's demand) and XV-x02 (sector supply valve) to the under-board return.
 7. A separate overflow tube of at least 10 mm ID runs from each tank's overflow standpipe to the reservoir.
@@ -153,7 +153,7 @@ All four solenoids are the same 12 V normally closed, direct-acting, zero-pressu
 
 ## Instruments and I/O by site
 
-Each site is its own RTU (an ESP32 running Modbus TCP), as real tank sites are remote telemetry sites. **GUESS:** an ESP32 for each site. The tank RTUs sit in the valve vaults under the board, mounted above the valves.
+Each site is its own RTU (an ESP32 running Modbus TCP), as real tank sites are remote telemetry sites. **GUESS:** an ESP32 for each site. The tank RTUs sit inside the platform box below each tower, away from the water sleeves, and wire up to the valve houses.
 
 ### RTU-100: pump station (at the reservoir)
 
