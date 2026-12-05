@@ -1,0 +1,6 @@
+# City-wide reference
+
+| File | What it is |
+|---|---|
+| `cyber-city-scan.stl` | Phone 3D scan of the current physical board (units: meters, about 1-2 cm accuracy). Board about 153 x 104 cm; railroad loop about 134 x 82 cm on its centerline |
+| `concept.md` | Original Cyber City concept: physical model town, parts ideas, demo scenarios |

@@ -1,31 +1,30 @@
-# Cyber City: Water Storage and Distribution (OT/ICS demo)
+# Cyber City
 
-Water station for the Cyber City tabletop model town, used for OT/ICS security demonstrations:
-a main reservoir, a 12 V pump and two sector tanks, run by a Python/Modbus controller with an HMI.
+A tabletop model town used for OT/ICS (operational technology / industrial control system)
+security demonstrations. Each sector of the town runs real controllers, sensors and network
+traffic so we can show attacks, detection and recovery on something the audience can watch.
 
-## Layout
+## Sectors
 
-| Path | What it is |
-|---|---|
-| `water-station/` | Controller, process simulator, HMI and tests (v0.1, single tank). See `water-station/README.md` |
-| `docs/` | Design notes and placement images |
-| `scan/cyber-city-scan.stl` | Phone 3D scan of the current physical city (units: meters, about 1-2 cm accuracy). All builds must fit around the railroad loop |
-| `docs/cyber-city-concept.md` | Original Cyber City concept: physical model town, parts list ideas, demo scenarios |
+| Folder | Sector | Status |
+|---|---|---|
+| [`water/`](water/) | Water storage and distribution: reservoir, pump, sector tanks, Python/Modbus controller and HMI | Active, v0.1 software and v0.2 design |
+| [`power/`](power/) | Power distribution and building lighting | Not started |
+| [`transportation/`](transportation/) | Railroad loop and train control | Not started |
+| [`emergency/`](emergency/) | Emergency services and broadcast | Not started |
+| [`network/`](network/) | Shared network: VLANs, IP plan, router/switch config, monitoring | Not started |
+| [`city/`](city/) | Whole-city material: 3D scan of the physical board, original concept | Reference |
 
-## Design documents (living docs)
+## Physical constraints
 
-These are Claude Docs owned by Greg. Ask him for access if a link doesn't open for you.
+Everything has to fit the existing board. A railroad track circles the town, so plan placement
+and cable/tubing routes around it. Check `city/cyber-city-scan.stl` (units: meters) before designing.
 
-- Water System v0.2: Main Reservoir and Sector Tanks: https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s
-- Wiring plan and parts list v1: https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT
-- Presenter script and scenario design: https://claude.ai/artifact/7qxQYhgh94QBykQCRzXGaV
-- Earlier reservoir draft: `docs/reservoir-design-v0.1.md`
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Safety
 
-Everything near water runs at 12 V DC. Keep electronics above the water, use drip trays and a GFCI strip.
-The software is deliberately insecure (no authentication) for the demos: only run it on an isolated network.
-
-## Not in this repo
-
-- The legacy Cyber City PDF: it contains lab credentials, so it stays out of version control. Never commit passwords, keys or `.env` files.
+Keep anything near water or within reach at 12 V DC or lower. Mains power stays in wall adapters on a GFCI strip.
+The demo software is deliberately insecure: only run it on an isolated lab network, never on venue or home Wi-Fi.
