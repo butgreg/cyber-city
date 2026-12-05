@@ -19,9 +19,9 @@ lvl=103; ax.add_patch(Rectangle((-R_IN+1,y1),2*R_IN-2,lvl,fc='#cfe6f7',ec='none'
 ax.text(-R_IN+4,y1+lvl/2+25,'clear liner\n130 ID x 170\n(acrylic tube or\nfood container)',fontsize=6.8)
 ax.text(R_SH+30,y1+162,'PETG shell OD 146, 4 wall, sight window',fontsize=6.8)
 # setpoints
-sp=[('overflow lip',130),('LSHH (hard trip)',119),('HA alarm',110),('fill stop',103),('fill start',60),('LA / fire reserve',41),('LSL light',17),('LLA',12)]
+sp=[('overflow lip',130),('LSHH-x01 hard trip',119),('LSH-x01 fill stop',103),('LSL-x02 fill start',60),('LSL-x01 service lights',17)]
 for t,h in sp:
-    ax.plot([R_IN-20,R_IN],[y1+h,y1+h],c='crimson',lw=0.6,ls=':'); ax.text(R_SH+30,y1+h+{'LSL light':3,'LLA':-3}.get(t,0),'%s  %d'%(t,h),fontsize=6.6,va='center',color='crimson')
+    ax.plot([R_IN-20,R_IN],[y1+h,y1+h],c='crimson',lw=0.6,ls=':'); ax.text(R_SH+30,y1+h+{}.get(t,0),'%s  %d'%(t,h),fontsize=6.6,va='center',color='crimson')
     ax.plot([R_SH,R_SH+28],[y1+h,y1+h],c='crimson',lw=0.4)
 ax.text(R_SH+30,y1+142,'levels in mm above liner floor',fontsize=6.6,color='crimson',style='italic')
 # standpipe & bulkheads
@@ -32,7 +32,7 @@ y2=y1+LIN
 ax.add_patch(Polygon([(-RB,y2),(RB,y2),(10,y2+CONE),(-10,y2+CONE)],fc='#bbb',ec='k'))
 ax.add_patch(Rectangle((-10,y2+CONE),20,10,fc='#999',ec='k')); ax.text(14,y2+CONE+5,'screened vent cap 20, ~5 mm mesh',fontsize=6.8,va='center')
 ax.plot([-48,-48],[y2+12,y1+125],c='navy',lw=1.8); ax.text(-50,y2+16,'roof inlet, air gap\nabove overflow',fontsize=6.3,ha='right',color='navy')
-ax.plot([20,20],[y2+15,y1+136],c='k',lw=0.8,ls='--'); ax.text(30,y2+28,'A02YYUW sensor / floats\nhung from roof',fontsize=6.3)
+ax.plot([20,20],[y2+15,y1+136],c='k',lw=0.8,ls='--'); ax.text(30,y2+28,'4 floats on a hanger rod\nfrom the roof',fontsize=6.3)
 ax.text(0,y2+20,'lift-off\nhatch',fontsize=6.3,ha='center')
 # overall dims
 dim(ax,(-105,0),(-105,LEG),'80',off=(-6,0),rot=90); dim(ax,(-105,y1),(-105,y2),'170',off=(-6,0),rot=90); dim(ax,(-105,y2),(-105,y2+CONE),'45',off=(-6,0),rot=90)

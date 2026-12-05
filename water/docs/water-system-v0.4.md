@@ -11,7 +11,7 @@ Greg asked to be more budget-conscious, keep the two water towers, and refine th
 ### What changed from v0.3
 
 - **Round towers, one printable design for both.** Clear liner 130 mm ID x 170 mm inside a printed PETG shell, OD 146 mm. Cone roof 160 mm across x 45 mm tall, 20 mm screened vent cap. Four 14 x 14 mm legs, 80 mm tall, X-braced and strapped. About 311 mm overall above the board. 100% = 119 mm = 1.58 L.
-- **Tower setpoints** (mm above liner floor): overflow lip 130, LSHH hard trip 119, high alarm 110, fill stop 103, fill start 60, low alarm / fire reserve 41, LSL service light 17, low-low alarm 12.
+- **Tower setpoints** (mm above liner floor), floats only (Greg's choice, no ultrasonic): LSHH-x01 hard trip 119, LSH-x01 fill stop 103, LSL-x02 fill start 60, LSL-x01 service lights 17; overflow lip 130. Derived alarms: HIGH = LSH made with fill valve commanded closed > 10 s, or LSHH made; LOW = LSL-x02 clear > 90 s while calling for fill (normal 60 -> 103 fill ~25 s); LOW-LOW = LSL-x01 clear. Fire reserve = 17-60 mm band. Roof carries only the float hanger rod and inlet.
 - **Reservoir LT-100 dropped (budget).** Floats only: LSL-100 alarm 38 mm, LSLL-100 trip 32 mm hard-wired in the K1 chain. HMI shows OK / LOW / LOW-LOW.
 - **Pump bypass dropped (budget).** HV-101 is a fixed throttle. P-101 starts only after a fill valve is proven open and stops if FT-101 shows no flow within 2 s.
 - **Fill main:** tee at the pump stand, then one unbroken 3/8 in OD tube to each valve house; no joints over the board outside valve houses.

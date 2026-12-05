@@ -1,7 +1,7 @@
 import matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle, Circle, Polygon, FancyBboxPatch
-fig,ax=plt.subplots(figsize=(17,10)); ax.set_xlim(0,170); ax.set_ylim(0,100); ax.axis('off')
+fig,ax=plt.subplots(figsize=(17,10)); ax.set_xlim(0,176); ax.set_ylim(0,100); ax.axis('off')
 def tank(x,y,w,h,tag,sub,ty=None,sx=0.5):
     ax.add_patch(Rectangle((x,y),w,h,fc='#eaf3fb',ec='k',lw=1.5))
     ax.text(x+w/2,(y+h+1.5 if ty is None else ty),tag,ha='center',weight='bold',fontsize=10); ax.text(x+w*sx,y+h/2,sub,ha='center',va='center',fontsize=7.5)
@@ -40,19 +40,19 @@ for (x0,tagT,n,sec) in [(60,'T-200 TOWER A','2','SECTOR A (west half)'),(124,'T-
     valve(x0+3,70,'XV-%s01 fill (NC)'%n,lab=76.3)
     line([(x0+4.6,70),(x0+18,70),(x0+18,88)],c='navy',arrow=True)
     tank(x0+18,78,14,16,tagT,'round 13 cm ID\n100% = 119 mm\n1.58 L, closed roof\nscreened vent',sx=0.42)
-    inst(x0+38,92,'LT-%s01'%n,(x0+32,92)); inst(x0+38,86,'LSHH-%s01'%n,(x0+32,86)); inst(x0+38,80,'LSL-%s01'%n,(x0+32,80))
+    inst(x0+38,93,'LSHH-%s01'%n,(x0+32,93)); inst(x0+44,89,'LSH-%s01'%n,(x0+32,89)); inst(x0+38,84,'LSL-%s02'%n,(x0+32,84)); inst(x0+44,80,'LSL-%s01'%n,(x0+32,80))
     line([(x0+25,78),(x0+25,62),(x0+12.6,62)],c='teal',arrow=False)
     valve(x0+11,62,'XV-%s02\nsupply NC'%n,lab=58.4); valve(x0+3,62,'HV-%s03\ndemand'%n,'HV',lab=58.4)
     line([(x0+9.4,62),(x0+4.6,62)],c='teal',arrow=False)
     line([(x0+1.4,62),(x0,62),(x0,46)],c='teal',arrow=False)
     ax.plot([x0+30.5,x0+30.5],[90,78],c='purple',lw=1.4,ls='--')
-    line([(x0+30.5,78),(x0+30.5,75),(x0+42,75),(x0+42,52)],c='purple',ls='--',arrow=False)
+    line([(x0+30.5,78),(x0+30.5,75),(x0+48,75),(x0+48,52)],c='purple',ls='--',arrow=False)
 line([(124,46),(40,46),(40,20),(31,20)],c='teal')
-line([(166,52),(43,52),(43,14),(31,14)],c='purple',ls='--')
+line([(172,52),(43,52),(43,14),(31,14)],c='purple',ls='--')
 ax.text(62,43.6,'DEMAND RETURNS 3/8 in OD in sealed sleeve under board, falling >= 3 % to back rail, air gap into T-100',fontsize=7,color='teal')
 ax.text(62,49.6,'OVERFLOWS 1/2 in OD from internal standpipe (lip 130 mm), free fall to T-100',fontsize=7,color='purple')
 ax.text(85,1,'Cyber City water system v0.4: piping and instrument diagram (simplified, not to scale)',ha='center',fontsize=11,weight='bold')
 L=[('Fill main (pumped)','navy','-'),('Demand return (gravity)','teal','-'),('Overflow (gravity)','purple','--')]
 for i,(t,c,ls) in enumerate(L): ax.plot([118,124],[26-4*i,26-4*i],c=c,ls=ls,lw=1.6); ax.text(125,26-4*i,t,va='center',fontsize=7.5)
-ax.text(118,8,'XV = 12 V solenoid valve, NC zero-pressure\nHV = manual valve   LT = level transmitter\nLSL / LSLL / LSHH = level switch   FT = flow\nLSHH-x01 hard-wired: opens XV-x01 coil via K-x01',fontsize=7)
+ax.text(118,8,'XV = 12 V solenoid valve, NC zero-pressure\nHV = manual valve   FT = flow\nLevel by floats only: LSHH 119 trip, LSH 103 fill stop,\nLSL-x02 60 fill start, LSL-x01 17 service lights\nLSHH-x01 hard-wired: opens XV-x01 coil via K-x01',fontsize=7)
 plt.savefig('./water-v0.4-pid.png',dpi=120,bbox_inches='tight')
