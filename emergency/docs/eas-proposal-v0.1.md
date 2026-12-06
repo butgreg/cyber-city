@@ -1,7 +1,11 @@
 # Emergency Alert System (EAS) proposal v0.1
 
-Status: **proposal for review. Nothing built or bought.** Marked **GUESS** where a number or choice
-still needs checking.
+Status: **parked for Cyber City v2.x. Nothing built or bought.** The first working iteration is
+the water station only; this proposal waits until water works end to end. Marked **GUESS** where a
+number or choice still needs checking.
+
+**Nothing in v1 depends on this.** The one thing worth doing now is keeping the emergency subnet
+`172.16.4.0/24` free in the IP plan.
 
 ## Summary
 
@@ -127,7 +131,7 @@ a demo the way the 2018 card was.
 - The console runs on the isolated demo network only. Rebuild it from a setup script before every
   event, so nothing from a previous demo stays on it.
 
-## Build order
+## Build order (v2.x, after water works end to end)
 
 1. Confirm the Pi model, flash a current Raspberry Pi OS, and start a kiosk browser at boot.
 2. Write `software/`: tags, alert logic with unit tests, Modbus server, a simulator for the sirens,
