@@ -1,4 +1,4 @@
-<!-- Markdown copy of the living doc https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT (revision 118) as of 2026-12-05. The doc is the source of truth. Drawings are in drawings/. -->
+<!-- Markdown copy of the living doc https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT (revision 126) as of 2026-12-05. The doc is the source of truth. Drawings are in drawings/. -->
 
 # Water Station Wiring Plan and Parts List (v2, three tanks)
 
@@ -13,7 +13,7 @@ Decisions in this version (each one can change):
 - **Three ESP32 RTUs instead of one Pi wired to everything.** Each site is its own Modbus TCP device, like a real tank site, so the network shows three field devices to monitor and attack. OpenPLC polls them as Modbus slave devices.
 - **Relay drivers throughout.** Each RTU has a 2-channel HIGH-trigger relay board, so outputs stay off while a board boots or crashes.
 - **Every float that guards a load drives a 12V relay coil, never the load itself.** The floats are rated 0.5A, the pump draws up to 1A and each valve draws 1.1A.
-- **Level by float switches only (Greg, 5 Dec).** Four floats per tower: service light 17 mm, fill start 60 mm, fill stop 103 mm, high-high trip 119 mm. No analog level sensor, so the HMI shows level in steps.
+- **Level by float switches only (Greg, 5 Dec).** Four floats per tower: service light 15 mm, fill start 45 mm, fill stop 100 mm, high-high trip 115 mm (Water System v0.5 jar towers). No analog level sensor, so the HMI shows level in steps.
 - **YF-S401 flow meter.** The pump is throttled to about 1.5 L/min, which is the low end of the YF-S201's range.
 - **A 10A 12V supply instead of 5A.** Two supply valves stay open all the time, so the load is roughly double the single-tank design.
 
@@ -118,7 +118,7 @@ The relay boards are HIGH-trigger, so the ESP32's weak boot-time pin states leav
 | RTU and address | Discrete inputs (%IX) | Coils (%QX) | Input registers (%IW) | Holding register write (%QW) |
 |---|---|---|---|---|
 | RTU-100 pump station, 172.16.3.51 | %IX100.0 HAND, .1 AUTO, .2 Local, .3 K1 chain OK, .4 pump running, .5 E-stop released and board down, .6 LSL-100 reservoir low (GPIO16), .7 FD fill demand (GPIO13) | %QX100.0 P-101 run, .1 XA-100 alarm lamp, .2 XA-101 horn (optional; no spare relay at RTU-100, so the HMI sounds the horn) | %IW100 FT-101 flow (mL/min), %IW101 RTU-100 heartbeat | %QW100 heartbeat |
-| RTU-200 Tank A, 172.16.3.52 | %IX101.0 LSL-201 service-light float, .1 fill valve powered, .2 supply valve powered, .3 LSHH-201 healthy, .4 fill-start float LSL-202 (60 mm), .5 fill-stop float LSH-201 (103 mm), .6 to .7 spare | %QX101.0 XV-201 fill, .1 XV-202 supply | %IW110 RTU-200 heartbeat | %QW101 heartbeat |
+| RTU-200 Tank A, 172.16.3.52 | %IX101.0 LSL-201 service-light float, .1 fill valve powered, .2 supply valve powered, .3 LSHH-201 healthy, .4 fill-start float LSL-202 (45 mm), .5 fill-stop float LSH-201 (100 mm), .6 to .7 spare | %QX101.0 XV-201 fill, .1 XV-202 supply | %IW110 RTU-200 heartbeat | %QW101 heartbeat |
 | RTU-300 Tank B, 172.16.3.53 | %IX102.0 LSL-301, .1 fill valve powered, .2 supply valve powered, .3 LSHH-301 healthy, .4 fill-start float LSL-302, .5 fill-stop float LSH-301, .6 to .7 spare | %QX102.0 XV-301 fill, .1 XV-302 supply | %IW120 RTU-300 heartbeat | %QW102 heartbeat |
 
 This table mirrors the final map in `water/plc/TAG_MAP.md` in the repo (controller thread, commit a6b6422). If the two ever differ, TAG_MAP.md wins.
@@ -153,8 +153,9 @@ Three drawings, regenerated 5 Dec 2026 for the budget build. The SVG and PNG fil
 - K-HAND-A (K-HAND-B at Tank B) is wired in parallel with relay CH1, after the K-201 contact. LSHH therefore still cuts the fill valve in HAND.
 - The FD output is taken from the fill valve's supply node through a 1N4148. It is high only while that valve actually has power.
 - The service lights still come on only while the tank is above its emergency floor and the supply valve has power. This is the hardware truth source the "screen lies" scenario relies on.
-- Level is sensed by floats only. LSH-x01 (fill stop, 103 mm) goes to GPIO17 as a dry contact with a 10k pull-up. LSL-x02 (fill start, 60 mm) now switches 12V (rung 7). These are the pins the ultrasonic sensor's UART used. Hang the floats from the roof like the others.
-- **Low-level lamp for the "screen lies" scenario (rung 7, Greg's pick on 5 Dec).** LSL-x02 is mounted to close when the water is below 60 mm. It feeds a 12V low-level lamp (XL-203, XL-303) straight from Fc, with no relay or RTU in the path. A bare LED takes a 1k resistor; a 12V panel pilot lamp or a small buzzer needs none. The RTU reads the same node through a 27k/10k divider on GPIO16 (about 3.2V when made). The divider replaces an optocoupler because all four PC817 channels are in use. Float load is about 15 mA for the LED, or up to about 30 mA with a buzzer, plus 0.3 mA for the divider. That is far under the float's 0.5A / 10W rating.
+- Level is sensed by floats only. LSH-x01 (fill stop, 100 mm) goes to GPIO17 as a dry contact with a 10k pull-up. LSL-x02 (fill start, 45 mm) now switches 12V (rung 7). These are the pins the ultrasonic sensor's UART used. Hang the floats from the roof like the others.
+- **Low-level lamp for the "screen lies" scenario (rung 7, Greg's pick on 5 Dec).** LSL-x02 is mounted to close when the water is below 45 mm. It feeds a 12V low-level lamp (XL-203, XL-303) straight from Fc, with no relay or RTU in the path. A bare LED takes a 1k resistor; a 12V panel pilot lamp or a small buzzer needs none. The RTU reads the same node through a 27k/10k divider on GPIO16 (about 3.2V when made). The divider replaces an optocoupler because all four PC817 channels are in use. Float load is about 15 mA for the LED, or up to about 30 mA with a buzzer, plus 0.3 mA for the divider. That is far under the float's 0.5A / 10W rating.
+- **Float cable path (v0.5 jar towers).** All four floats screw down through the jar lid, so their leads leave through the top of the tower under the lift-off roof. Run them as one 8-core 24 AWG cable (four float pairs, about 0.7 m). It goes down a printed channel in one leg, or inside the 110 mm shell, to the floor plate. From there it passes through a grommeted, silicone-sealed hole in the plywood to the RTU box. Leave about 10 cm of slack under the roof so the lid can come off for service. Pick the leg on the side away from the audience.
 
 ### Interconnect plan and cable schedule
 
@@ -184,7 +185,7 @@ This is the budget build. It comes to about **$289 if the legacy Water Pi (172.1
 | 6 | IRLZ44N logic-level MOSFET | 2 | $6 | guess | Service light switch at each tank |
 | 7 | 12V brushless submersible pump | 1 | $12 | guess | Throttled to about 1.5 L/min |
 | 8 | 12V NC zero-pressure solenoid valve | 4 | $44 | sourced, out of stock | Fill and supply valve per tank |
-| 9 | Float switches, 10-pack | 1 | $12 | guess | All 10 used: LSLL-100 and LSL-100, plus four per tower (service light 17 mm, fill start 60 mm, fill stop 103 mm, LSHH 119 mm) |
+| 9 | Float switches, 10-pack | 1 | $12 | guess | All 10 used: LSLL-100 and LSL-100, plus four per tower (service light 15 mm, fill start 45 mm, fill stop 100 mm, LSHH 115 mm) |
 | 10 | A02YYUW ultrasonic level sensor (dropped) | 2 | $0 | sourced ($15.90 each) | Greg chose float-only level on 5 Dec. Saves $31.80 |
 | 11 | YF-S401 flow sensor | 1 | $8 | guess | Pump discharge |
 | 12 | Reservoir tub, about 40 x 30 x 10 cm, with lid | 1 | $10 | guess |  |
