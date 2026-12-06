@@ -29,12 +29,12 @@ The electronics sit in three places: a pump station box on its own shelf beside 
 
 | Item | Where | Wiring there |
 |---|---|---|
-| T-100 reservoir and P-101 pump | Table beside the board's back-left corner, scan X -47 to -17, Z 40 to 80 | Pump leads, LSLL-100 (32 mm, K1 chain) and LSL-100 (38 mm, alarm and PLC trip) floats, YF-S401 on the pump discharge |
+| T-100 reservoir and P-101 pump | Table beside the board's back-left corner, scan X -47 to -17, Z -38 to 2 (scan +Z is the front edge) | Pump leads, LSLL-100 (32 mm, K1 chain) and LSL-100 (38 mm, alarm and PLC trip) floats, YF-S401 on the pump discharge |
 | Pump station box | Its own shelf beside the reservoir, never over it, off the board | RTU-100, 12V 10A supply, inline fuses F1 to F6, K1, K-FD, Hand-Off-Auto, Local/Remote, E-stop on the lid, XA-100 lamp |
 | T-200 Tower A (west half), jar tower | Centre board-local (28.5, 54) | Four floats through the jar lid, cable W-L down one leg |
 | T-300 Tower B (east half), jar tower | Centre board-local (126.5, 54) | Same as Tower A |
 | Valve houses | On the surface at about (26, 40) and (124, 40): an open-bottom, vented ASA cover over a drip tray | XV-x01 fill valve, XV-x02 supply valve, HV-x03 demand valve, drip-tray float TF-A or TF-B |
-| Tank RTU boxes | Under the plywood about 22 cm in front of each tower, at board-local x 21 to 36 (A) and 119 to 134 (B), y 76 to 86. At least 20 cm sideways from every penetration and on its front side | RTU-200 or RTU-300, Fa to Fc fuses, K-x01, K-HAND-x, PC817 module, light MOSFET |
+| Tank RTU boxes | Under the plywood about 22 cm in front of each tower, at board-local x 21 to 36 (A) and 119 to 134 (B), y 68 to 78. At least 20 cm sideways from every penetration and on its front side | RTU-200 or RTU-300, Fa to Fc fuses, K-x01, K-HAND-x, PC817 module, light MOSFET |
 | Sleeve exit | Low point where the return sleeve leaves the back rail | TF-S float in a small tray under the sleeve |
 | Service lights | LEDs inside each half's buildings | Fed from that half's RTU box |
 

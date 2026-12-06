@@ -4,7 +4,7 @@ from matplotlib.patches import Rectangle, FancyBboxPatch
 import numpy as np
 fig=plt.figure(figsize=(16,18),dpi=120)
 ax=fig.add_axes([0.04,0.53,0.92,0.42])
-# board, cm, scan frame (X right, Z back)
+# board, cm, top down with the front at the bottom: X = scan X, vertical = 42 - scan Z (scan +Z is the front edge)
 bx0,bx1,bz0,bz1=-16.5,136.5,-31,73
 ax.add_patch(Rectangle((bx0,bz0),bx1-bx0,bz1-bz0,fc='#e8f3e1',ec='#333',lw=1.5))
 ax.text((bx0+bx1)/2,bz0-3,'FRONT, faces the audience (lifts about 76 cm)',ha='center',fontsize=10)
@@ -56,7 +56,7 @@ dim(bx0,bx1,'board about 153 cm',bz0-9)
 dim(bz0,bz1,'about 104 cm',bx1+4,False)
 dim(13.5,111.5,'tower centres about 98 cm apart',-24)
 ax.set_xlim(-48,148); ax.set_ylim(-52,100); ax.set_aspect('equal'); ax.axis('off')
-ax.set_title('Water station interconnect: plan view, top down (scan coordinates in cm; positions from Water System v0.3, ±3 cm)',fontsize=12,loc='left')
+ax.set_title('Water station interconnect: plan view, top down (cm, front at the bottom; X = scan X, vertical = 42 − scan Z; ±3 cm)',fontsize=12,loc='left')
 ax.text(-48,-49,'Dashed red = tower junction boxes (fuses, K-x01, K-HAND, KV-x01/02; no logic) on the plywood underside, at least 20 cm sideways from every hole (tower, valve house, sleeve), on the front side, cables entering from below.\nVH = vented valve cover over a drip tray (fill + supply valve). TF = drip-tray float in the K1 chain (TF-S at the sleeve exit): a leak stops the pump in hardware.',fontsize=8,color='#444')
 # cable schedule
 ax2=fig.add_axes([0.04,0.26,0.92,0.25]); ax2.axis('off')
