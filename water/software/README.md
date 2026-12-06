@@ -121,7 +121,7 @@ firmware: commissioning happens on the real PLCs.
 | `tests/test_click_program.py` | Runs the ladder programs against the simulator |
 
 The retired OpenPLC program (`water_station.st`, its Modbus master config, `softplc.py`,
-`st_interp.py`) and the ESP32 firmware are at git tag `openplc-final`.
+`st_interp.py`) and the ESP32 firmware are at commit c7d78b9 (git tag `openplc-final`).
 
 ## Assumptions to confirm (marked GUESS in the code)
 
