@@ -29,6 +29,10 @@ setpoints come from the design doc `../docs/water-system-v0.4.md`; wiring and pi
 3. Use the presenter panel in another window: `python panel.py status`, `python panel.py --help`
 4. Tests: `python -m unittest discover -s tests -v` (21 scenarios, run the .st program against the simulator)
 
+The program also compiles cleanly with OpenPLC v4's own compiler, STruC++, and the generated C++
+builds with g++ without warnings. `../plc/tests/test_water_station.st` holds 8 unit tests that STruC++
+runs: `strucpp ../plc/water_station.st --test ../plc/tests/test_water_station.st` (8 of 8 pass).
+
 `softplc.py` is a stand-in for OpenPLC so the demo runs anywhere. It uses `st_interp.py`, a small
 Structured Text interpreter written for this project, and the same `modbus_master.json` OpenPLC
 uses. It is not a certified runtime: commissioning happens on real OpenPLC.
