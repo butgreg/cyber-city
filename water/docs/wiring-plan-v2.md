@@ -1,4 +1,4 @@
-<!-- Markdown copy of the living doc https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT (revision 126) as of 2026-12-05. The doc is the source of truth. Drawings are in drawings/. -->
+<!-- Markdown copy of the living doc https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT (revision 139) as of 2026-12-06. The doc is the source of truth. Drawings are in drawings/. -->
 
 # Water Station Wiring Plan and Parts List (v2, three tanks)
 
@@ -17,6 +17,21 @@ Decisions in this version (each one can change):
 - **YF-S401 flow meter.** The pump is throttled to about 1.5 L/min, which is the low end of the YF-S201's range.
 - **A 10A 12V supply instead of 5A.** Two supply valves stay open all the time, so the load is roughly double the single-tank design.
 
+## Damage-review fixes (6 Dec 2026)
+
+Greg asked to fix every Critical and High finding of the [hardware damage-risk review](https://claude.ai/artifact/RzteZV6xBWzDnBtrzJPq49), plus the simple Medium ones. This section wins wherever older text below disagrees. The ladder drawings in the Schematics section are already redrawn to match. The build adds about $14 (a second float 10-pack and zener diodes): about **$303** reusing the legacy Pi, **$363** with a new Pi.
+
+- **Drip-tray floats in the K1 chain (C1).** One float in each valve-house drip tray and one at the low point where the sleeve leaves the back rail, each closed while dry, in series with E-stop, ZS-001 and LSLL-100. A leak drops K1 and stops the pump in AUTO and HAND with no software. Second float 10-pack, about $12.
+- **Tank RTU boxes moved (C2).** Each box sits at least 20 cm sideways from every board penetration (tower bulkheads, float cable, valve-house drain, sleeve), on the front side of it, so water running toward the hinge when the board lifts moves away from the box. Every cable enters the box from below with a drip loop. A small sloped plastic drip shield under each penetration drains into the sleeve.
+- **No automatic restart after a trip (H1).** The PLC latches "K1 chain dropped" and keeps the pump off in AUTO until RESET on the HMI or Hand-Off-Auto turned to OFF and back. HAND is hold-to-run (next item), so it cannot restart unattended either.
+- **Hold-to-run HAND (H2).** HS-101 is an (ON)-OFF-ON DPDT toggle: HAND springs back to OFF, AUTO is maintained. HAND only fills while the presenter holds it, so the LSHH trip is never the unattended level control. The PLC's remote MANUAL fill now ends at the fill-stop float.
+- **Valve coil heat (H4).** Buy a valve whose listing states 100 % duty (ED 100 %) and its wattage, ideally 6 W or less. The valve house is an open-bottom cover over the drip tray, with large side vents, printed in ASA, and the valve sits on 5 mm standoffs so no print touches the coil. At the first wet test, measure the coil and house after 30 minutes and stop if the print passes about 60 °C.
+- **ESP32 input protection (H5).** Power each PC817 module's output side from 3.3 V, never 5 V. Every GPIO input that leaves its box gets a 1k series resistor and a 3.6 V zener (BZX55C3V6) to 0 V. The LSL-x02 divider is 33k/10k (2.8 V at 12 V, 3.1 V at 13.2 V). The YF-S401 always gets the 10k/20k divider. Set each buck to 5.0 V and measure it unloaded and under load before an ESP32 is connected.
+- **RTU firmware written (H6).** `water/rtu/rtu_firmware/rtu_firmware.ino`: outputs LOW at boot, 2 s task watchdog, pump off or fill valve closed when the PLC watchdog is stale or Wi-Fi drops, outputs stay off until the PLC writes again. Not yet compiled; bench tests are in `water/rtu/README.md`.
+- **K-FD in the common pump feed (H7).** The K-FD contact now sits right before the pump, after the AUTO and HAND legs join, so in AUTO and HAND the pump runs only while some fill valve has power. A welded CH1 contact or a hung RTU can no longer dead-head the pump.
+- **Simple Medium fixes.** F4 and F5 are 5 A (a tank site draws up to about 3 A). D-FD is a 1N4007 everywhere. The relay board's DC+ goes to the 5 V buck with the trigger jumper on H (these boards have no JD-VCC). The pump-station shelf sits beside the reservoir, not over it, and the GFCI strip stays off the floor and out of the table edge's drip line.
+- **Medium items still open.** M1: buy one valve and the pump first and measure fill and gravity flow before buying the rest (the 1.5 mm orifice may choke both). M2: a pump sump and an LSLL height set from the submergence bench test.
+
 ## Layout on the city board
 
 The electronics sit in three places: a pump station box on a shelf above the reservoir, and an RTU box under the board below each tank. The valves sit on the surface in small valve houses beside each tower. All wiring between them runs under the board, so nothing electrical crosses the railroad on the surface. Positions come from Water System v0.3 and the 3D scan. The scan is accurate to about 2 cm and the track trace to about 3 cm.
@@ -24,11 +39,11 @@ The electronics sit in three places: a pump station box on a shelf above the res
 | Item | Where (scan coordinates, cm) | Wiring there |
 |---|---|---|
 | T-100 reservoir and P-101 pump | Table beside the board's back-left corner, X -47 to -17, Z 40 to 80 | Pump leads, LSLL-100 float, LT-100 sensor on a bracket above the tub |
-| Pump station box | Shelf above the reservoir, out of any drip path | RTU-100, 12V 10A supply, fuse block, K1, Hand-Off-Auto, Local/Remote, E-stop, beacon |
+| Pump station box | Shelf beside the reservoir, not over it | RTU-100, 12V 10A supply, fuse block, K1, Hand-Off-Auto, Local/Remote, E-stop, beacon |
 | T-200 Tank A (west half), printed water tower | Infield X 6 to 21, Z 13 to 29 | LT-201 under the roof, LSL-201 and LSHH-201 floats |
 | T-300 Tank B (east half), printed water tower | Infield X 104 to 119, Z 13 to 29 | LT-301 under the roof, LSL-301 and LSHH-301 floats |
 | Valve houses | On the board surface beside each tower, each in a lidded drip tray | XV-x01 fill valve, XV-x02 supply valve, needle valve |
-| Tank RTU boxes | Screwed to the underside of the plywood below each tower, never under the return sleeve | RTU-200 or RTU-300, Fa to Fc fuses, K-x01, PC817 module, light MOSFET |
+| Tank RTU boxes | Screwed to the underside of the plywood at least 20 cm sideways from every penetration (tower, float cable, valve-house drain, sleeve), on its front side, cables entering from below | RTU-200 or RTU-300, Fa to Fc fuses, K-x01, PC817 module, light MOSFET |
 | Service lights | LEDs inside each half's buildings | Fed from that half's RTU box |
 
 ![Water System v0.3 placement on the city scan: reservoir on the table, Tank A west and Tank B east inside the railroad loop](water-system-v0.3-placement.png)
@@ -84,9 +99,9 @@ Cheap float switches are reed switches rated about 10W and 0.5A. The pump draws 
 ### Logic side at each RTU
 
 - **Shared ground:** each ESP32 is powered from its site's 12V through a buck converter, so the 12V and logic sides share 0V at that site. 12V signals reach a GPIO only through a PC817.
-- **Relay board:** VCC to 3.3V, JD-VCC to the buck's 5V, jumper removed, trigger set to HIGH, so outputs stay off while the ESP32 boots or crashes.
+- **Relay board:** DC+ to the buck's 5V, DC- to 0V, trigger jumper on H, so outputs stay off while the ESP32 boots or crashes. Check that a 3.3V signal on IN switches each relay before connecting an ESP32.
 - **A02YYUW:** 3.3V power, UART2.
-- **YF-S401 (RTU-100 only):** 5V power, with a 10k pull-up from the signal to 3.3V. If the sensor turns out to have its own pull-up to 5V, use a 10k/20k divider instead.
+- **YF-S401 (RTU-100 only):** 5V power, with a 10k pull-up from the signal to 3.3V. Fit a 10k/20k divider between the sensor output and the pin in every case, because many of these sensors pull their output up to 5V themselves.
 - **Switches:** Hand-Off-Auto pole B and the Local/Remote toggle switch a GPIO to 0V.
 - **Pull-ups:** GPIO34 to 39 have no internal pull-ups, so each one used gets a 10k pull-up to 3.3V.
 
@@ -143,18 +158,18 @@ Three drawings, regenerated 5 Dec 2026 for the budget build. The SVG and PNG fil
 - **Fill demand (FD).** Each tank site sends 12V back on its feed cable whenever its fill valve has power. The two lines are diode-OR'd and land on PC817 IN4, read on GPIO13.
 - **LT-100 dropped.** The reservoir ultrasonic sensor is replaced by LSL-100, a low float at 38 mm wired as a dry contact to GPIO16 with a 10k pull-up. UART2 is no longer needed at RTU-100, and GPIO17 is spare.
 - **Beacon replaced** by XA-100, a 12V LED panel lamp on relay CH2 (GPIO26).
-- **F4 and F5 cut to 3A.** Worst case per tank site is two valves at 1.1A each plus 0.3A of lights.
-- **HAND dead-head guard (K-FD).** In HAND, the PLC cannot stop the pump. Without this guard, once both towers reach LSHH and both fill valves drop, the pump would push against closed valves with no bypass. The FD line now also drives a sixth relay, K-FD, whose contact sits in the HAND leg between the HAND node and D-HAND. So in HAND the pump runs only while some fill valve actually has power. The HAND conductor to the tanks is taken before K-FD, so the valves can open first and pull K-FD in. D-FD at each tank is now a 1N4007, because it carries the K-FD coil current (about 0.15A). AUTO is unchanged: the PLC still runs the pump only after a fill valve is proven open.
+- **F4 and F5 are 5A.** A tank site draws up to about 3A (two valves at 1.1A, 0.3A of lights, relay coils and logic), so 3A fuses would run near their limit.
+- **HAND dead-head guard (K-FD).** In HAND, the PLC cannot stop the pump. Without this guard, once both towers reach LSHH and both fill valves drop, the pump would push against closed valves with no bypass. The FD line now also drives a sixth relay, K-FD, whose contact sits in the common pump feed, right before the pump, after the AUTO and HAND legs join. So in AUTO and HAND the pump runs only while some fill valve actually has power (damage review H7). The HAND conductor to the tanks is taken before K-FD, so the valves can open first and pull K-FD in. D-FD at each tank is now a 1N4007, because it carries the K-FD coil current (about 0.15A). AUTO is unchanged: the PLC still runs the pump only after a fill valve is proven open.
 
 ### Tank site ladder (RTU-200, RTU-300 the same)
 
 ![RTU-200 tank site ladder schematic: LSHH relay, HAND relay, fill valve with relay and HAND paths, fill-demand output, supply valve, float-wired service lights, logic power, float-wired low-level lamp](drawings/tank-site-schematic.png)
 
 - K-HAND-A (K-HAND-B at Tank B) is wired in parallel with relay CH1, after the K-201 contact. LSHH therefore still cuts the fill valve in HAND.
-- The FD output is taken from the fill valve's supply node through a 1N4148. It is high only while that valve actually has power.
+- The FD output is taken from the fill valve's supply node through D-FD, a 1N4007 (it carries the K-FD coil current). It is high only while that valve actually has power.
 - The service lights still come on only while the tank is above its emergency floor and the supply valve has power. This is the hardware truth source the "screen lies" scenario relies on.
 - Level is sensed by floats only. LSH-x01 (fill stop, 100 mm) goes to GPIO17 as a dry contact with a 10k pull-up. LSL-x02 (fill start, 45 mm) now switches 12V (rung 7). These are the pins the ultrasonic sensor's UART used. Hang the floats from the roof like the others.
-- **Low-level lamp for the "screen lies" scenario (rung 7, Greg's pick on 5 Dec).** LSL-x02 is mounted to close when the water is below 45 mm. It feeds a 12V low-level lamp (XL-203, XL-303) straight from Fc, with no relay or RTU in the path. A bare LED takes a 1k resistor; a 12V panel pilot lamp or a small buzzer needs none. The RTU reads the same node through a 27k/10k divider on GPIO16 (about 3.2V when made). The divider replaces an optocoupler because all four PC817 channels are in use. Float load is about 15 mA for the LED, or up to about 30 mA with a buzzer, plus 0.3 mA for the divider. That is far under the float's 0.5A / 10W rating.
+- **Low-level lamp for the "screen lies" scenario (rung 7, Greg's pick on 5 Dec).** LSL-x02 is mounted to close when the water is below 45 mm. It feeds a 12V low-level lamp (XL-203, XL-303) straight from Fc, with no relay or RTU in the path. A bare LED takes a 1k resistor; a 12V panel pilot lamp or a small buzzer needs none. The RTU reads the same node through a 33k/10k divider on GPIO16 (2.8V when made at 12V, 3.1V at 13.2V), with a 3.6V zener to 0V. The divider replaces an optocoupler because all four PC817 channels are in use. Float load is about 15 mA for the LED, or up to about 30 mA with a buzzer, plus 0.3 mA for the divider. That is far under the float's 0.5A / 10W rating.
 - **Float cable path (v0.5 jar towers).** All four floats screw down through the jar lid, so their leads leave through the top of the tower under the lift-off roof. Run them as one 8-core 24 AWG cable (four float pairs, about 0.7 m). It goes down a printed channel in one leg, or inside the 110 mm shell, to the floor plate. From there it passes through a grommeted, silicone-sealed hole in the plywood to the RTU box. Leave about 10 cm of slack under the roof so the lid can come off for service. Pick the leg on the side away from the audience.
 
 ### Interconnect plan and cable schedule
@@ -233,7 +248,7 @@ These are candidate Amazon listings for each line above, found by search on 5 De
 | 14 | Tubing | [Rollerflex food-grade clear vinyl, 1/4 in ID x 3/8 in OD, 50 ft](https://www.amazon.com/clp/B07D9DJZCX) | Matches the 3/8 in OD tube in Water System v0.4 |
 | 17 | 12V 10A supply | [BINZET 12V 10A 120W adapter](https://www.amazon.com/BINZET-Adapter-Converter-Regulator-Flexible/dp/B00Z9X4GLW) | Add a 5.5 mm barrel jack pigtail |
 | 18 | Inline fuse holders | [18 AWG inline ATC fuse holder 5-pack with 60 fuses](https://www.amazon.com/Inline-Holder-Automotive-Standard-Electric/dp/B0B4JW94TK) | The build needs 12 holders, so this means 3 packs. That probably costs more than the $10 line; a 6-way fuse block is the fallback |
-| 19 | HOA switch | Not linked | Needs a maintained ON-OFF-ON DPDT toggle. Most Amazon hits are momentary (ON)-OFF-(ON), which would spring back. Avoid those |
+| 19 | HOA switch | Not linked | Needs an (ON)-OFF-ON DPDT toggle: HAND momentary (springs back to OFF), AUTO maintained. Avoid ON-OFF-ON (HAND would stay on) and (ON)-OFF-(ON) (AUTO would spring back) |
 | 21 | E-stop | [uxcell 22 mm mushroom E-stop, twist release, 1NO 1NC](https://www.amazon.com/Uxcell-Mushroom-Button-Emergency-Release/dp/B008ZY5OZO) | Wire the NC contact |
 | 23 | 4-core feed cable | [West Penn 3244 18 AWG 4-conductor, 25 ft](https://www.amazon.com/clp/B001N4EZVC) | Shielded, which is more than needed; any stranded 18/4 works |
 | 24 | XA-100 alarm lamp | [Alpinetech L22 22 mm 12V DC LED pilot light, 2-pack](https://www.amazon.com/Alpinetech-Pilot-Panel-Indicator-Light/dp/B00HU06PIY) | 12V DC version |
@@ -248,7 +263,7 @@ Not linked: diodes and resistors (any assortment kit), LEDs, the tub, liners and
 - **Load budget.** Worst case, with both tanks filling during a fire-reserve call: pump about 1A *(guess)*, four valves 4.4A, three relay coils 0.45A, LEDs about 0.6A, beacon and logic about 0.5A. That totals about 7A, 70% of the 10A supply. Each tank site draws under 3A, inside its 5A fuse.
 - **Wire sizes.** 18 AWG for the 12V bus, pump, tank site feeds and valve leads, 22 AWG for signals. Ferrules on stranded wire in screw terminals.
 - **Flyback diodes** on the pump, all four valves and all three relay coils.
-- **Valve coil heat.** The two supply valves stay energized for the whole demo at about 13W each. Confirm they are rated for continuous duty, and give each valve house ventilation slots. Print the valve houses in PETG or ASA rather than PLA, because PLA softens around 55 to 60 °C and a 13W coil in a closed house could get that warm (guess, check with a thermometer on the first long run).
+- **Valve coil heat.** The two supply valves stay energized for the whole demo at about 13W each. Buy valves whose listing states 100 % duty and the coil wattage (6 W or less is better). Make each valve house an open-bottom cover with large side vents, printed in ASA, with the valve on 5 mm standoffs so no print touches the coil (damage review H4). Print the valve houses in PETG or ASA rather than PLA, because PLA softens around 55 to 60 °C and a 13W coil in a closed house could get that warm (guess, check with a thermometer on the first long run).
 - **Fail-safe defaults.** All valves are normally closed, relay boards are HIGH-trigger, and K1, K-201 and K-301 are normally open. Loss of power, a crashed RTU or a cut wire leaves the pump off and the fill valves shut.
 - **Water under the board.** Each valve house sits in a lidded drip tray on the surface. Inside the platform, no RTU box or cable sits under the return sleeve. Float and sensor leads get a drip loop before entering a box. Before lifting the board, set Hand-Off-Auto to OFF. The board-down switch stops the pump anyway, and the tank draining steps are in Water System v0.3.
 - **Test the interlocks before every demo.** In HAND, lift the LSLL-100 float out of the water: the pump must stop. Press the E-stop: the pump must stop. With a fill valve commanded open, lift that tank's LSHH float: the valve must close.

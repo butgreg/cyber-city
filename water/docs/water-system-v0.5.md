@@ -1,8 +1,22 @@
-<!-- Markdown copy of the living doc https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s as of 2026-12-05. The doc is the source of truth. -->
+<!-- Markdown copy of the living doc https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s as of 2026-12-06. The doc is the source of truth. -->
 
 # Water System v0.5: Main Reservoir and Sector Tanks
 
 2026-12-05 · Draft for Greg's review. Anything marked **GUESS** needs a measurement or a decision.
+
+## Damage-review fixes (6 Dec 2026)
+
+Greg asked to fix every Critical and High finding of the [hardware damage-risk review](https://claude.ai/artifact/RzteZV6xBWzDnBtrzJPq49), plus the simple Medium ones. This section overrides the v0.5 and older text below where they disagree. Wiring changes are in the wiring plan; control changes are in `water/plc/` (TAG_MAP.md lists them).
+
+- **Leaks stop the pump (C1).** A tower filling with no float change for `FILL_TIMEOUT_S` (default 120 s), delivered flow that never reaches the jar (1.5 x the biggest band, net of demand), or LSL-100 dry for 3 s each trip the pump until RESET or Hand-Off-Auto to OFF. In hardware, a float in each valve-house drip tray and one at the sleeve exit sit in the K1 chain. In the simulator, a fill tube pulled off at the valve house now spills about 0.7 L, down from 4.8 L, and the pump does not restart.
+- **Electronics away from the towers (C2).** Tank RTU boxes move at least 20 cm sideways from every board penetration (see the wiring plan). Drill each jar with a step drill at low speed, clamp each bulkhead between printed flat backing rings inside and out, and leak-test each jar full on a paper towel for 24 hours before it goes on the board, and again after any fitting change.
+- **Overflow sized for the pump (H3).** The overflow standpipe uses a 3/8 in (or larger) bulkhead with an 8 to 10 mm bore, on its own 1/2 in OD tube with continuous fall to the reservoir, not shared with the outlet's 1/4 in fitting size. Prove it at commissioning with HV-101 fully open and LSHH jumpered, with the tower on a tray on the table, never on the board, and tag the jumper. The simulator now limits the overflow to 1.5 L/min and counts anything above the 140 mm lid as spilled.
+- **HAND and MANUAL stop at the fill-stop float (H2).** HAND is hold-to-run (the switch springs back to OFF). Remote MANUAL ends at LSH-x01 and needs a fresh command.
+- **Valve houses (H4).** An open-bottom ASA cover over the drip tray with large side vents; the valve on 5 mm standoffs so no print touches the coil.
+- **Lifting the board (M3).** Retain each cone roof and valve-house lid with a bayonet or two screws plus a short tether, because at 47 degrees a lift-off roof slides off. The HMI shows "SAFE TO LIFT" (PLC status HR 26) only with the pump stopped, both fill valves shut and both towers below their low float.
+- **Float layout (M4).** Print a 1:1 lid template and check at least 5 mm clearance around each float's full travel, the standpipe and the inlet before drilling. Stiffen float stems with threaded rod in printed sleeves, aim the inlet at the wall away from the floats, and meter every float's sense (closed when wet or dry) before fitting it. An upside-down LSLL would run the pump only when dry.
+- **Pump station shelf (M7).** Beside the reservoir, not over it.
+- **Still open.** M1: buy one valve and the pump first and measure fill and gravity flow on the bench (the 1.5 mm orifice may choke both; drain-before-lift may take over 10 minutes). M2: put the pump in a small sump below the tub floor and set LSLL 10 mm above the level where the pump first draws air, from the bench test.
 
 ## v0.5 update: towers built around a screw-lid jar
 
@@ -10,7 +24,7 @@ Greg asked whether the towers could be built around a plastic water bottle. He t
 
 - **Vessel:** a clear plastic wide-mouth jar with a screw lid, about 95 mm inside diameter x 140 mm inside height (about 0.9 L). Sizes are a GUESS: measure the jar you buy, then rescale the float heights and tell the controller (it keeps heights and volume as settings). PET or PP both work. Avoid glass.
 - **No cutting.** Floats screw down through four ~10 mm holes in the lid on stems of different lengths. Unscrewing the lid lifts all four out together for service. The fill inlet goes through the centre of the lid and ends at 132 mm, an air gap above the overflow. The lid also gets a small screened vent.
-- **Bottom fittings:** the jar's flat bottom takes two 1/4 in bulkheads with gaskets in 16 mm holes, about 55 mm apart. One is the outlet, flush with the floor. The other carries the overflow standpipe, which rises to 125 mm. Both drop straight through the floor plate into the board.
+- **Bottom fittings:** the jar's flat bottom takes two bulkheads with gaskets, about 55 mm apart: a 1/4 in for the outlet and a 3/8 in (8 to 10 mm bore) for the overflow (damage review H3). One is the outlet, flush with the floor. The other carries the overflow standpipe, which rises to 125 mm. Both drop straight through the floor plate into the board.
 - **Float heights** (mm above the jar's inner floor): LSHH-x01 hard trip 115, LSH-x01 fill stop 100, LSL-x02 fill start 45, LSL-x01 service lights and low-low 15, overflow standpipe top 125. Fill band 45 to 100 = about 390 mL. Fire reserve band 15 to 45. Inside area about 71 cm², so 7.1 mL per mm.
 - **Printed parts:** PETG shell ID 102 / OD 110 with a sight slot, a floor plate (5 mm) with two holes, four 12 x 12 mm legs 80 mm tall, X-braced and strapped. The cone roof is 125 mm across x 38 mm tall with a vent cap. It lifts off to reach the lid and float wiring. The 8-core float cable leaves through a notch in the lid/roof seat with about 10 cm of slack, then runs down a 6 mm channel printed in the rear leg (away from the audience), through a sealed grommet in the plywood to the RTU box. The tower is about 281 mm overall above the board, with a 125 mm footprint, smaller than v0.4. Tower centres are unchanged.
 - **Flows:** set the HV-101 fixed throttle to about 0.8 L/min. The level then rises about 1.9 mm/s, so the gap between fill stop and hard trip (15 mm) is about 8 s, and a full fill takes about 30 s. Set HV-x03 for about 0.15 L/min demand, which drains the fill band in about 2.6 min.

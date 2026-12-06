@@ -26,7 +26,7 @@ for t,h in sp:
     ax.text(R_SH+30,y1+h,'%s  %d'%(t,h),fontsize=6.6,va='center',color='crimson')
 ax.text(R_SH+30,y1+JH-2,'mm above jar inner floor',fontsize=6.6,color='crimson',style='italic')
 # bottom fittings
-ax.plot([30,30],[y0-26,y1+125],c='purple',lw=2.2); ax.text(33,y0-24,'overflow 1/4 in bulkhead + standpipe',fontsize=6.3,color='purple')
+ax.plot([30,30],[y0-26,y1+125],c='purple',lw=2.2); ax.text(33,y0-24,'overflow 3/8 in bulkhead (8-10 mm bore) + standpipe',fontsize=6.3,color='purple')
 ax.plot([-25,-25],[y0-26,y1+2],c='teal',lw=2.2); ax.text(-28,y0-24,'outlet 1/4 in bulkhead',fontsize=6.3,ha='right',color='teal')
 # floats from lid on stems
 for x,h in [(-30,15),(-10,45),(10,100),(-2,115)]:
@@ -71,7 +71,7 @@ av.add_patch(Rectangle((54,14),30,18,fc='#ddd',ec='k')); av.text(69,23,'HV-x03\n
 av.add_patch(Circle((20,20),6,fc='w',ec='k')); av.text(20,30,'cable gland',fontsize=6,ha='center')
 av.add_patch(Circle((90,10),3,fc='k')); av.text(90,-3,'drain',fontsize=6,ha='center')
 dim(av,(0,-14),(W,-14),'100 outside'); dim(av,(-10,0),(-10,D),'80',off=(-5,0),rot=90)
-av.text(W/2,D+22,'Lidded drip tray, PETG/ASA (not PLA: 13 W coils).\nHeight 70 outside, lid removable.\nPush-fit 1/4 in at valves, 3/8 in lines in/out.\nSits on the board beside its tower;\nfloor drains into the return sleeve.',fontsize=7,ha='center')
+av.text(W/2,D+22,'Open-bottom vented ASA cover over a drip tray;\nvalve on 5 mm standoffs, tray float in K1 chain.\nPush-fit 1/4 in at valves, 3/8 in lines in/out.\nSits on the board beside its tower;\nfloor drains into the return sleeve.',fontsize=7,ha='center')
 av.set_xlim(-30,130); av.set_ylim(-30,140); av.set_title('Valve house VH-x0x, plan (mm)',fontsize=11,weight='bold')
 fig.suptitle('Cyber City water system v0.5: tower around a wide-mouth screw-lid jar, and valve house (mm)',fontsize=12,weight='bold',y=0.84)
 plt.savefig('./water-v0.5-tower-jar.png',dpi=120,bbox_inches='tight')
