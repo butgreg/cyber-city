@@ -6,6 +6,11 @@ end to end. Marked **GUESS** where a number, price or choice still needs checkin
 
 **Nothing in v1 depends on this.** Every address follows [`network/docs/ip-plan-v0.1.md`](../../network/docs/ip-plan-v0.1.md).
 
+**Depends on proposals not yet adopted.** The Proxmox host, the LLM jump host (`172.16.99.11`) and the
+engineering VM (`172.16.99.30`) are proposals in the IP plan's Hypervisor section, not decisions. Without
+them, CLICK Programming Software runs on a Windows laptop and LLM tools draft files for a person to load;
+nothing else in this proposal changes.
+
 ## Summary
 
 This proposal evaluates adding real DIN-rail industrial PLCs — specifically **AutomationDirect CLICK
@@ -68,7 +73,7 @@ CLICK PLUS requires careful voltage planning to respect that rule:
 - **Simultaneous Client + Server:** An Ethernet CLICK PLUS CPU serves Modbus TCP on port 502 while
   also issuing `Send` / `Receive` client polls to other PLCs or RTUs.
 - **Connection limit:** CLICK PLUS Ethernet ports cap simultaneous TCP sessions at roughly **3–4
-  concurrent connections** (including HMIs, cross-sector polls, and the programming software). Keep
+  concurrent connections** (**GUESS**: the CPU spec sheet does not state a number; check the user manual) (including HMIs, cross-sector polls, and the programming software). Keep
   polling clients disciplined so sockets are not exhausted during a demo.
 - **Non-buffered client instructions:** `Send` and `Receive` instructions are non-buffered; ladder
   logic must sequence multiple polls round-robin using Busy/Done/Error interlock bits.
@@ -90,7 +95,7 @@ CLICK PLUS requires careful voltage planning to respect that rule:
 ## LLM-assisted configuration and controller options
 
 A major goal for Cyber City 2.0 is letting teammates and LLM tools (operating through the
-management-plane **LLM jump host** at `172.16.99.11` under human approval) help generate, review,
+proposed management-plane **LLM jump host** at `172.16.99.11` under human approval) help generate, review,
 test, and iterate on sector configurations quickly.
 
 ### Where plain CLICK PLUS hits a wall for LLMs
@@ -142,9 +147,8 @@ If the city uses several CLICK PLUS CPUs across different projects, you do **not
      that slot empty.
   2. **Power off before swapping:** Never hot-swap option-slot modules; repeated physical swaps also
      wear the small backplane pins.
-  3. **Matched firmware:** All host CLICK PLUS CPUs must run matching firmware (`v3.70+`).
-  4. **IP and flows follow the module:** Flows and network settings live on the `C2-NRED` (1.5 GB
-     internal storage + microSD slot), so moving between sector VLANs requires updating its IP and
+  3. **Matched firmware:** All host CLICK PLUS CPUs must run matching firmware; `C2-NRED` needs CLICK software v3.70 or later (C2-NRED spec sheet).
+  4. **IP and flows follow the module:** Flows and network settings live on the `C2-NRED` (internal storage, size **GUESS**, plus a microSD slot up to 32 GB), so moving between sector VLANs requires updating its IP and
      loading that project's `flows.json` from Git.
 
 ### Companion software and hardware options for deeper LLM automation
@@ -158,11 +162,11 @@ provides, these four platforms complement it cleanly:
 | **Arduino Opta** (Lite / RS485 / WiFi) | DIN-rail micro-PLC (Finder / STM32H7) | **12–24 V DC** | **Arduino CLI / C++** *or* **Arduino PLC IDE** (IEC 61131-3 ST, LD, FBD, SFC, IL); native Ethernet + Modbus TCP | **Very high:** Runs directly on Cyber City's **12 V DC** bus (no 24 V PSU needed). With **Arduino CLI**, LLMs can write C++ + Modbus TCP sketches, compile headlessly, and flash via CI/script—or use IEC ST in PLC IDE. | Compact DIN-rail sector controller or smart RTU where 12 V-only safety and full headless CLI/LLM builds are desired. |
 | **CLICK PLUS + `C2-NRED`** | Modular micro-PLC + Node-RED option card | 24 V DC (12 V I/O via `C0-08ND3` + relays) | Ladder (`.ckp`, Windows GUI) + **Node-RED JSON / JS** on `C2-NRED` + CSV tags/data + `pyclickplc` | **Medium-high:** Ladder core is GUI-entered once; LLMs automate Node-RED flows, CSV tag/data imports, `TAG_MAP.md`, and `pyclickplc` test harnesses. | **Power**, **Transportation**, and **Emergency** sectors wanting recognizable industrial DIN-rail hardware + IIoT/Node-RED scenarios. |
 | **AutomationDirect Productivity** (P1000 / P2000) | Mid-range modular PLC | 24 V DC | **Structured Text (ST)** (Productivity Suite v4.7+) + Ladder; CSV tag import/export; Windows GUI (`.pro`) | **Medium-high:** LLMs can author and review complex ST routines and bulk CSV tag databases; Windows GUI is still needed to paste/compile/download. | Sectors needing real AutomationDirect hardware *plus* complex ST math, arrays, or tag-based UDTs without rewriting in ladder. |
-| **AutomationDirect BRX (Do-more)** | High-capability micro-PLC | 24 V DC | Advanced Ladder + Stage programming (**no native IEC ST**); Do-more Designer (Windows GUI); program-block & CSV export/import | **Medium:** Less text-native than OpenPLC/Opta/Productivity for logic, but far stronger networking than CLICK PLUS (more sockets, dynamic MQTT, JSON, HTTP client, native OPC UA/email). | Heavy multi-protocol / high-socket OT gateway or substation controller if CLICK PLUS's 3–4 socket limit or static MQTT becomes a bottleneck. |
+| **AutomationDirect BRX (Do-more)** | High-capability micro-PLC | 24 V DC | Advanced Ladder + Stage programming (**no native IEC ST**); Do-more Designer (Windows GUI); program-block & CSV export/import | **Medium:** Less text-native than OpenPLC/Opta/Productivity for logic, but far stronger networking than CLICK PLUS (more sockets, dynamic MQTT, JSON, HTTP client, native OPC UA/email). | Heavy multi-protocol / high-socket OT gateway or substation controller if CLICK PLUS's socket limit (about 3–4, **GUESS**) or static MQTT becomes a bottleneck. |
 
-### Guardrails with the LLM jump host (`172.16.99.11`)
+### Guardrails with the proposed LLM jump host (`172.16.99.11`)
 
-Any LLM-assisted workflow follows the rules already laid out in `network/docs/ip-plan-v0.1.md`:
+Any LLM-assisted workflow follows the rules proposed in `network/docs/ip-plan-v0.1.md` (Hypervisor section, not yet adopted):
 
 - **Human approval for every change:** LLMs draft configs, CSVs, Node-RED flows, ST/C++ code, and
   test scripts; a person reviews and approves before flashing any controller or applying a flow.
@@ -177,7 +181,7 @@ Any LLM-assisted workflow follows the rules already laid out in `network/docs/ip
 
 To keep CLICK PLUS (and Productivity/BRX if adopted) maintainable in Git alongside `water/`:
 
-1. **Windows Engineering VM (`172.16.99.30`):** Run CLICK Programming Software (and optionally
+1. **Windows Engineering VM (`172.16.99.30`, proposed):** Run CLICK Programming Software (and optionally
    Productivity Suite / Do-more Designer / Arduino PLC IDE) on a Windows VM in the Proxmox
    management VLAN (`172.16.99.0/24`), snapshotted to a known-good state before events.
 2. **What to commit per sector:**
@@ -193,8 +197,13 @@ To keep CLICK PLUS (and Productivity/BRX if adopted) maintainable in Git alongsi
 
 ## Rough starter hardware reference (for one CLICK PLUS sector)
 
-Prices and exact part selections are **GUESS** placeholders to verify on AutomationDirect before
-ordering:
+Rough cost for one sector: about **$230** for a C2-01CPU with one input module, one relay module and a
+24 V supply, or about **$470** with the `C2-NRED`. CPU and `C2-NRED` prices are from AutomationDirect
+spec sheets (C2-01CPU $110, C2-02CPU $167, C2-03CPU $223, C2-NRED $241, checked 6 Dec 2026); the I/O
+modules and supply (about $40 each) are **GUESS**. For comparison, the whole v1 water station is about
+$388. Confirm that the chosen CPU has an option slot before planning a `C2-NRED`.
+
+Exact part selections are **GUESS** placeholders to verify on AutomationDirect before ordering:
 
 | Item | Part (example) | Purpose | Notes |
 |---|---|---|---|
