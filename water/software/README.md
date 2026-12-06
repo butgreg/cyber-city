@@ -27,11 +27,13 @@ setpoints come from the design doc `../docs/water-system-v0.5.md`; wiring and pi
    python hmi.py             # operator screen on http://127.0.0.1:8080
    ```
 3. Use the presenter panel in another window: `python panel.py status`, `python panel.py --help`
-4. Tests: `python -m unittest discover -s tests -v` (21 scenarios, run the .st program against the simulator)
+4. Tests: `python -m unittest discover -s tests -v` (28 scenarios, run the .st program against the simulator; 7 cover the 6 Dec 2026 damage-review fixes)
 
 The program also compiles cleanly with OpenPLC v4's own compiler, STruC++, and the generated C++
 builds with g++ without warnings. `../plc/tests/test_water_station.st` holds 8 unit tests that STruC++
 runs: `strucpp ../plc/water_station.st --test ../plc/tests/test_water_station.st` (9 of 9 pass).
+That STruC++ run was before the 6 Dec damage-review changes; it has not been re-run since, so
+re-run it before loading the program on the Pi.
 
 `softplc.py` is a stand-in for OpenPLC so the demo runs anywhere. It uses `st_interp.py`, a small
 Structured Text interpreter written for this project, and the same `modbus_master.json` OpenPLC
