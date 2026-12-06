@@ -1,38 +1,27 @@
-<!-- Markdown copy of the living doc https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s as of 2026-12-06. The doc is the source of truth. -->
+<!-- Markdown copy of the living doc https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s (revision 53) as of 2026-12-06. The doc is the source of truth. -->
 
 # Water System v0.5: Main Reservoir and Sector Tanks
 
 2026-12-05 · Draft for Greg's review. Anything marked **GUESS** needs a measurement or a decision.
 
-## Damage-review fixes (6 Dec 2026)
-
-Greg asked to fix every Critical and High finding of the [hardware damage-risk review](https://claude.ai/artifact/RzteZV6xBWzDnBtrzJPq49), plus the simple Medium ones. This section overrides the v0.5 and older text below where they disagree. Wiring changes are in the wiring plan; control changes are in `water/plc/` (TAG_MAP.md lists them).
-
-- **Leaks stop the pump (C1).** A tower filling with no float change for `FILL_TIMEOUT_S` (default 120 s), delivered flow that never reaches the jar (1.5 x the biggest band, net of demand), or LSL-100 dry for 3 s each trip the pump until RESET or Hand-Off-Auto to OFF. In hardware, a float in each valve-house drip tray and one at the sleeve exit sit in the K1 chain. In the simulator, a fill tube pulled off at the valve house now spills about 0.7 L, down from 4.8 L, and the pump does not restart.
-- **Electronics away from the towers (C2).** Tank RTU boxes move at least 20 cm sideways from every board penetration (see the wiring plan). Drill each jar with a step drill at low speed, clamp each bulkhead between printed flat backing rings inside and out, and leak-test each jar full on a paper towel for 24 hours before it goes on the board, and again after any fitting change.
-- **Overflow sized for the pump (H3).** The overflow standpipe uses a 3/8 in (or larger) bulkhead with an 8 to 10 mm bore, on its own 1/2 in OD tube with continuous fall to the reservoir, not shared with the outlet's 1/4 in fitting size. Prove it at commissioning with HV-101 fully open and LSHH jumpered, with the tower on a tray on the table, never on the board, and tag the jumper. The simulator now limits the overflow to 1.5 L/min and counts anything above the 140 mm lid as spilled.
-- **HAND and MANUAL stop at the fill-stop float (H2).** HAND is hold-to-run (the switch springs back to OFF). Remote MANUAL ends at LSH-x01 and needs a fresh command.
-- **Valve houses (H4).** An open-bottom ASA cover over the drip tray with large side vents; the valve on 5 mm standoffs so no print touches the coil.
-- **Lifting the board (M3).** Retain each cone roof and valve-house lid with a bayonet or two screws plus a short tether, because at 47 degrees a lift-off roof slides off. The HMI shows "SAFE TO LIFT" (PLC status HR 26) only with the pump stopped, both fill valves shut and both towers below their low float.
-- **Float layout (M4).** Print a 1:1 lid template and check at least 5 mm clearance around each float's full travel, the standpipe and the inlet before drilling. Stiffen float stems with threaded rod in printed sleeves, aim the inlet at the wall away from the floats, and meter every float's sense (closed when wet or dry) before fitting it. An upside-down LSLL would run the pump only when dry.
-- **Pump station shelf (M7).** Beside the reservoir, not over it.
-- **Still open.** M1: buy one valve and the pump first and measure fill and gravity flow on the bench (the 1.5 mm orifice may choke both; drain-before-lift may take over 10 minutes). M2: put the pump in a small sump below the tub floor and set LSLL 10 mm above the level where the pump first draws air, from the bench test.
+Changed on 6 Dec 2026: the Critical and High findings of the [hardware damage-risk review](https://claude.ai/artifact/RzteZV6xBWzDnBtrzJPq49) and its simple Medium ones are folded into the sections below: jar fittings, leak test, retained roof and float layout checks (v0.5), valve houses (v0.4), layout and lifting rules, control philosophy, layers of protection and commissioning tests. Wiring changes are in the wiring plan; control changes are in `water/plc/` (TAG_MAP.md). In the simulator, a fill tube pulled off at a valve house now spills about 0.7 L instead of 4.8 L, and the pump does not restart. Still open: M1, a bench flow test of one valve and the pump before buying the rest, and M2, a pump sump with LSLL-100 set 10 mm above the level where the pump first draws air.
 
 ## v0.5 update: towers built around a screw-lid jar
 
 Greg asked whether the towers could be built around a plastic water bottle. He then picked the easier option: a wide-mouth, screw-lid clear plastic jar (2026-12-06). This section overrides the tower details in v0.4 below. Everything else in v0.4 stands: placement, piping, valve houses, float-only level and budget cuts.
 
-- **Vessel:** a clear plastic wide-mouth jar with a screw lid, about 95 mm inside diameter x 140 mm inside height (about 0.9 L). Sizes are a GUESS: measure the jar you buy, then rescale the float heights and tell the controller (it keeps heights and volume as settings). PET or PP both work. Avoid glass.
-- **No cutting.** Floats screw down through four ~10 mm holes in the lid on stems of different lengths. Unscrewing the lid lifts all four out together for service. The fill inlet goes through the centre of the lid and ends at 132 mm, an air gap above the overflow. The lid also gets a small screened vent.
-- **Bottom fittings:** the jar's flat bottom takes two bulkheads with gaskets, about 55 mm apart: a 1/4 in for the outlet and a 3/8 in (8 to 10 mm bore) for the overflow (damage review H3). One is the outlet, flush with the floor. The other carries the overflow standpipe, which rises to 125 mm. Both drop straight through the floor plate into the board.
+- **Vessel:** a clear plastic wide-mouth jar with a screw lid, about 95 mm inside diameter x 140 mm inside height (about 0.9 L). Sizes are a GUESS: measure the jar you buy, then rescale the float heights and tell the controller (it keeps heights and volume as settings). PET or PP both work. Avoid glass. Leak-test each jar full on a paper towel for 24 hours before it goes on the board, and again after any fitting change.
+- **No cutting.** Floats screw down through four ~10 mm holes in the lid on stems of different lengths. Unscrewing the lid lifts all four out together for service. The fill inlet goes through the centre of the lid and ends at 132 mm, an air gap above the overflow, aimed at the wall away from the floats. The lid also gets a small screened vent.
+- **Float layout.** Before drilling, print a 1:1 lid template and check at least 5 mm clearance around each float's full travel, the standpipe and the inlet. Stiffen the float stems with threaded rod in printed sleeves. Meter each float's sense (closed when wet or dry, as drawn) before fitting it: an upside-down LSLL would run the pump only when dry.
+- **Bottom fittings:** the jar's flat bottom takes two bulkheads with gaskets, about 55 mm apart: a 1/4 in for the outlet, flush with the floor, and a 3/8 in (8 to 10 mm bore) for the overflow standpipe, which rises to 125 mm. Drill with a step drill at low speed and clamp each bulkhead between printed flat backing rings inside and out. Both drop straight through the floor plate into the board. The overflow runs on its own 1/2 in OD tube with continuous fall to the reservoir.
 - **Float heights** (mm above the jar's inner floor): LSHH-x01 hard trip 115, LSH-x01 fill stop 100, LSL-x02 fill start 45, LSL-x01 service lights and low-low 15, overflow standpipe top 125. Fill band 45 to 100 = about 390 mL. Fire reserve band 15 to 45. Inside area about 71 cm², so 7.1 mL per mm.
-- **Printed parts:** PETG shell ID 102 / OD 110 with a sight slot, a floor plate (5 mm) with two holes, four 12 x 12 mm legs 80 mm tall, X-braced and strapped. The cone roof is 125 mm across x 38 mm tall with a vent cap. It lifts off to reach the lid and float wiring. The 8-core float cable leaves through a notch in the lid/roof seat with about 10 cm of slack, then runs down a 6 mm channel printed in the rear leg (away from the audience), through a sealed grommet in the plywood to the RTU box. The tower is about 281 mm overall above the board, with a 125 mm footprint, smaller than v0.4. Tower centres are unchanged.
-- **Flows:** set the HV-101 fixed throttle to about 0.8 L/min. The level then rises about 1.9 mm/s, so the gap between fill stop and hard trip (15 mm) is about 8 s, and a full fill takes about 30 s. Set HV-x03 for about 0.15 L/min demand, which drains the fill band in about 2.6 min.
+- **Printed parts:** PETG shell ID 102 / OD 110 with a sight slot, a floor plate (5 mm) with two holes, four 12 x 12 mm legs 80 mm tall, X-braced and strapped. The cone roof is 125 mm across x 38 mm tall with a vent cap. It is held by a bayonet or two screws plus a short tether, because at 47 degrees a loose roof slides off, and it comes off only for service. The 8-core float cable leaves through a notch in the lid/roof seat with about 10 cm of slack, then runs down a 6 mm channel printed in the rear leg (away from the audience), through a sealed grommet in the plywood to the RTU box. The tower is about 281 mm overall above the board, with a 125 mm footprint. Tower centres are unchanged.
+- **Flows:** set the HV-101 fixed throttle to about 0.8 L/min. The level then rises about 1.9 mm/s, so the gap between fill stop and hard trip (15 mm) is about 8 s, and a full fill takes about 30 s. Set HV-x03 for about 0.15 L/min demand, which drains the fill band in about 2.6 min. Confirm both on the bench with the real valve first (review item M1): its 1.5 mm orifice may choke the fill and the drain.
 - **Reservoir:** charge unchanged at 8.9 L. With both towers full, the reservoir now sits around 59 mm, which leaves more margin above LSL-100 (38) than v0.4 did.
 - **Cost:** jars are about $2-4 each, replacing the acrylic tube or liner and the sealed bottom it needed.
-- **Considered and not chosen:** building around an 8 oz or 16.9 oz water bottle (base cut off, inverted, both fittings through the 28 mm cap, four floats through a 5-6 cm opening, very slow flows). 
+- **Considered and not chosen:** building around an 8 oz or 16.9 oz water bottle (base cut off, inverted, both fittings through the 28 mm cap, four floats through a 5-6 cm opening, very slow flows).
 
-![Jar tower](drawings/water-v0.5-tower-jar.png)
+![Jar tower: section, lid plan and vented valve house, 3/8 in overflow](drawings/water-v0.5-tower-jar.png)
 
 ![P&ID v0.5](drawings/water-v0.5-pid.png)
 
@@ -53,7 +42,7 @@ Greg asked to be more budget-conscious, keep the two water towers, and refine th
 - **Return sleeve:** 25 mm, graded hangers, >= 3 % fall (Tower B: 17.2 -> 11 cm over ~125 cm = 4.8 %), exits a 30 mm hole in the back rail near the hinge; inlet at 9 cm with air gap above 7.4 cm max water.
 - **Heights above table:** board top 19.7 cm, tower floor 27.7 cm, tower top ~50.8 cm, pipe bridge underside >= 31.6 cm.
 - **Board stay:** stay rod or gas strut holds the lifted board.
-- **Valve houses:** 100 x 80 x 70 mm lidded drip trays in PETG/ASA beside each tower, drained into the sleeve.
+- **Valve houses:** 100 x 80 x 70 mm open-bottom, vented ASA covers over a drip tray beside each tower, valves on 5 mm standoffs, a drip-tray float in the K1 chain, tray drained into the sleeve.
 
 ### Drawings
 
@@ -85,10 +74,10 @@ Placement image: `water/docs/water-system-v0.3-placement.png` in the repo (also 
 | Item | Where (scan coordinates) | Footprint | Height | Notes |
 |---|---|---|---|---|
 | T-100 main reservoir + P-101 pump | Table beside the back-left corner, X −47 to −17, Z 40 to 80 | 30 × 40 cm | 10 cm tub | **GUESS:** this table space is free |
-| RTU-100 + 12 V supply | Shelf above the reservoir, out of any drip path | – | – | Pump station |
+| RTU-100 + 12 V supply | Own shelf beside the reservoir, never over it | – | – | Pump station |
 | T-200 Tank A, Sector A (west half) | Infield west, X 6 to 21, Z 13 to 29, between the left curve and B1/B4 | 15 × 16 cm stand | Tank floor 8 cm above the board, top about 25 cm | Elevated tank |
 | T-300 Tank B, Sector B (east half) | Infield east, X 104 to 119, Z 13 to 29, between B2/B8 and the right curve | 15 × 16 cm stand | As Tank A | Elevated tank |
-| Valve vaults (XV fill, XV supply, needle valve, RTU-200/300) | On the surface in a small model valve house beside each tower, with a drip tray. The tank RTU sits dry inside the platform box below | – | – | Real tanks have a valve vault or house beside them. Keeping valves out of the platform box keeps water away from the electronics |
+| Valve vaults (XV fill, XV supply, needle valve, RTU-200/300) | On the surface in a small model valve house beside each tower, with a drip tray. The tank RTU box hangs under the plywood about 22 cm in front of the tower, at least 20 cm from every penetration | – | – | Real tanks have a valve vault or house beside them. Keeping valves out of the platform box keeps water away from the electronics |
 
 **Fill main (visible).** Clear tubing about 6 mm ID runs from the pump up onto the board at the back-left corner. It crosses the track on a pipe bridge near X 8, Z 53, then runs along the back of the infield behind B1 and B2 (Z about 50, which the scan shows is clear). Branches drop south to each tank. **GUESS:** the railroad is 1:67 scale. A real 7 m (23 ft) rail clearance scales to about 105 mm, so give the bridge at least 11 cm above the railhead, and check it against the tallest car.
 
@@ -96,9 +85,10 @@ Placement image: `water/docs/water-system-v0.3-placement.png` in the repo (also 
 
 **Keep water away from the control box.** The space under the board is the control enclosure, so the water side follows the rule real plants use: keep water out of the electrical room. No valve, fitting or joint goes inside the box. Only continuous tube runs pass through it, inside a sleeve.
 
-- Move the valve vaults onto the surface: each tower gets a small model valve house beside it, holding XV-x01, XV-x02, the needle valve and a lidded drip tray. Print the houses in PETG or ASA, not PLA, and give them vent slots, because a supply-valve coil is energized all the time (about 13 W) and could soften PLA in a closed house. Only their wires go down into the box, to the tank RTU, which stays dry inside the box.
-- Inside the box, the return and overflow tubes from each tower run in one continuous sleeve (about 25 mm flexible conduit), clipped under the board with a steady fall to the back-left. They leave through a notch at the top of the back rail, near the hinge, with the 25 cm service loop. A leak then runs down the sleeve and out of the box toward the reservoir, not onto the electronics. Never mount electronics directly under a sleeve. Each tank RTU box hangs from the plywood below its tower, beside its sleeve rather than beneath it.
-- Each valve vault keeps its own drip tray, and a short water-sensing strip on the box lid can feed a spare RTU input as a leak alarm (optional).
+- Move the valve vaults onto the surface: each tower gets a small model valve house beside it, holding XV-x01, XV-x02 and the demand valve HV-x03 over a drip tray. The house is an open-bottom ASA cover with large side vents, and the valves sit on 5 mm standoffs so no print touches a coil, because a supply-valve coil is energized all the time. A float in each drip tray (TF-A, TF-B) sits in the K1 chain, so a leak stops the pump with no software. Only wires go down into the box.
+- Inside the box, the return and overflow tubes from each tower run in one continuous sleeve (about 25 mm flexible conduit), clipped under the board with a steady fall to the back-left. They leave through a notch at the top of the back rail, near the hinge, with the 25 cm service loop. A leak then runs down the sleeve and out of the box toward the reservoir, not onto the electronics. A third float, TF-S, sits in a small tray under the sleeve exit.
+- Each tank RTU box hangs from the plywood about 22 cm in front of its tower, at least 20 cm sideways from every penetration (bulkheads, float cable, valve-house leads, sleeve) and on its front side, so water running toward the hinge when the board lifts moves away from it. Never mount electronics under a sleeve. A small sloped plastic drip shield under each penetration drains into the sleeve, and every cable enters its box from below with a drip loop.
+- The pump station box sits on its own shelf beside the reservoir, never over it, and the GFCI strip stays off the floor and out of the table edge's drip line.
 - Drill holes through the plywood with a 1-2 mm gap around the tube and seal them with silicone, so spills on the grass surface don't run down the tubes.
 - 19 mm plywood takes wood screws well, so screw the tower legs through it with washers underneath rather than into the grass layer alone.
 
@@ -108,8 +98,9 @@ Placement image: `water/docs/water-system-v0.3-placement.png` in the repo (also 
 
 **Lifting the board.** The board is hinged and lifts at the front, so the tanks, the valve houses and the water sleeves (all mounted on the board) move with it. This sets four rules:
 
-- **Drain before lifting.** The front lifts about 76 cm (2.5 ft), which tilts the board about 47 degrees and raises the tanks 35-45 cm. At that angle even the emergency reserve spills through the vent and overflow. Before lifting, close both fill valves and leave the supply valves open until both tanks are empty (about 6-8 minutes, because flow slows as the head drops). Then confirm the tanks are empty by eye. Strap each tank to its stand and bolt the stand through the board, so it holds at 47 degrees.
-- **Board-down switch ZS-001.** A switch that is closed while the board is down sits in the K1 chain between the E-stop and LSLL-100, so the pump cannot run while the board is up. RTU-100 GPIO39 reads "E-stop released and board down", so the HMI can show it.
+- **Drain before lifting.** The front lifts about 76 cm (2.5 ft), which tilts the board about 47 degrees and raises the towers 35-45 cm. At that angle even the emergency reserve spills through the vent and overflow. Before lifting, set Hand-Off-Auto to OFF, close both fill valves and leave the supply valves open until both towers are empty (time it at the bench test: with the 1.5 mm valve orifice it may take over 10 minutes). Wait for SAFE TO LIFT on the HMI (PLC status HR 26: all RTUs talking, pump stopped, both fill valves unpowered, both towers below their low float), then check the towers and drip trays by eye. Strap each tower to its stand and screw the stand through the board, so it holds at 47 degrees.
+- **Retain the roofs.** Each cone roof and valve-house cover is held by a bayonet or two screws plus a short tether, so nothing slides off at 47 degrees.
+- **Board-down switch ZS-001.** A switch that is closed while the board is down sits in the K1 chain with the E-stop, LSLL-100 and the drip-tray floats, so the pump cannot run while the board is up. RTU-100 GPIO39 reads "E-stop released and board down", so the HMI can show it. After the board comes down, the pump stays off until RESET on the HMI or HOA to OFF.
 - **Flexible lines at the hinge.** Every tube and cable crossing from the board to the table passes near the back-left end of the hinge line, close to the reservoir, with a soft silicone service loop of about 25 cm. Clamp it on the board side within 10 cm of the hinge, which limits the pull to about 8 cm (the same rule the wiring plan uses for cables). The rigid runs stay clipped under the board and lift with it. Water left in the fill main drains back to the reservoir through the stopped pump, which is harmless.
 - **Slope is fine when lifted.** Lifting the front makes the returns fall more steeply toward the back, so they still drain.
 
@@ -245,35 +236,37 @@ Totals: 3 ultrasonic sensors, 5 floats, 4 solenoid valves (about 1.1 A each), 1 
 
 ## Control philosophy (for the software thread)
 
-**Modes.** As in v0.1 at the pump station: Hand-Off-Auto plus Local/Remote. HAND is hard-wired through K1, so the HH floats and the LSLL float still apply. The HMI adds a fill enable per tank and open/close for each sector supply valve.
+**Modes.** Hand-Off-Auto plus Local/Remote at the pump station. HAND is hard-wired and hold-to-run: the HOA HAND position springs back to OFF, so HAND fills only while the presenter holds it. It runs the pump through K1 and K-FD and opens both fill valves through K-HAND, downstream of the LSHH relays, so the E-stop, board switch, LSLL, drip-tray floats and high-high floats still apply. The HMI adds MODE (AUTO or MANUAL), a fill request per tower and open/close for each sector supply valve. MANUAL fills a tower only up to its fill-stop float, then clears the request.
 
-**Fill calls.** A tank calls for water at 55 mm or below and stops calling at 95 mm or above.
+**Fill calls.** A tower calls for water when its fill-start float (LSL-x02, 45 mm) goes dry and stops calling when its fill-stop float (LSH-x01, 100 mm) is wet. Float heights and jar area are PLC settings, so measured values need no code change.
 
 **One tank at a time.** This keeps the flow split predictable and makes FT-101 attributable to one tank.
 - If both call, the **priority sector** fills first (**GUESS**: Sector B; Greg to decide).
-- If the waiting tank drops below 38 mm (into fire reserve), open both and share the flow.
-- If one fill lasts more than 3 min, switch tanks.
+- If the waiting tower stays below fill start for SHARE_S (60 s), fill both and share the flow.
+- If one fill lasts more than MAX_FILL_S (180 s) and the other tower is waiting, switch towers.
 
 **Sequencing.**
-- Start: open the fill valve, wait 1 s, then start the pump.
+- Start: open the fill valve, wait until it is proven open for 1 s (valve powered and the FD line high), then start the pump.
 - Stop: stop the pump, wait 1 s, then close the valve.
-- Switch tanks: open the next valve, wait 1 s, then close the previous one (make before break).
+- Switch towers: open the next valve, wait 1 s, then close the previous one (make before break).
 
-**Pump permissives:** AUTO with the E-stop healthy; LSLL-100 wet and LT-100 above 38 mm; at least one fill valve commanded open and powered; the 10 s minimum off time elapsed; no latched fail-to-start alarm.
+**Pump permissives:** AUTO with the K1 chain healthy (E-stop, board down, LSLL-100 and the drip-tray floats); LSL-100 wet; a fill valve proven open for a tower that is calling; the minimum off time (MIN_OFF_S, 10 s) elapsed; no latched trip.
 
-**Pump trips:**
-- No flow: FT-101 below 0.4 L/min for 5 s while running. This catches a pipe off the bridge, an air lock or a stuck valve.
-- Fail to start.
-- No fill valve open for 2 s.
-- Reservoir low-low.
-- RTU-100 loses the master (local failsafe: pump off).
+**Pump trips** (each latches until RESET on the HMI or Hand-Off-Auto to OFF, so the pump never restarts on its own):
+- No flow: FT-101 under NO_FLOW (400 mL/min) within 2 s of starting or while running. There is no bypass, so this is the dead-head guard.
+- No fill valve: the FD line low for 2 s.
+- Fill timeout: a tower filling with no float change for FILL_TIMEOUT_S (120 s). This catches a burst or pulled-off fill tube.
+- Flow mismatch: delivered water, net of that tower's demand, passes 1.5 times the biggest fill band without the fill-stop float making.
+- Reservoir low: LSL-100 dry for 3 s.
+- K1 chain dropped: E-stop, board up, LSLL-100 or a wet drip tray.
+- Fail to start, and RTU-100 losing the master (local failsafe: pump off).
 
-**Tank interlocks.** LT at or above 110 mm, or LSHH wet, closes that fill valve in software. The float has already cut it in hardware.
+**Tower interlocks.** LSHH wet closes that fill valve in software. The float has already cut it in hardware through K-201 or K-301.
 
 **Integrity checks** (these make spoofing visible):
-- **Level vs floats** per tank, as in v0.1.
-- **Flow vs level.** While one tank fills, its rate of rise plus its estimated demand should match FT-101 within 30 % over 20 s. Otherwise raise *Flow/level mismatch*.
-- **Inventory balance.** V100 + V200 + V300 should equal 8.4 L (8.9 L minus about 0.5 L in the lines) within 0.3 L for 15 s. Otherwise raise *Inventory mismatch: leak or bad sensor*.
+- **Floats in order** per tower: a wet higher float above a dry lower one raises *Float switches disagree*.
+- **Flow vs floats.** Delivered flow net of demand must reach the fill-stop float within 1.5 fill bands (the flow-mismatch trip above).
+- **Reservoir.** LSL-100 dry means water is missing from the loop: a leak, or someone drained it.
 
 **Communications loss:**
 
@@ -289,11 +282,13 @@ Totals: 3 ultrasonic sensors, 5 floats, 4 solenoid valves (about 1.1 A each), 1 
 
 | Hazard | Control | Alarm | Independent hardware | Passive |
 |---|---|---|---|---|
-| Tank overfill | Fill stop at 95 mm | High alarm at 102 mm | LSHH float drops relay K-201 / K-301, cutting the fill-valve coil at 110 mm | Overflow at 120 mm to the reservoir, then the vault drip tray |
-| Pump dry run | Low-low stop at 38 mm | Low alarm at 42 mm | LSLL float in the K1 chain at 32 mm | Sizing: only a leak can take the level that low |
-| Dead-head | Pump stops with no fill valve open | No-flow alarm | – | 2 mm bypass orifice |
-| Board lifted with water in the tanks | Drain-before-lift procedure | HMI shows board up (GPIO39) | ZS-001 board-down switch in the K1 chain stops the pump | Lidded tanks, drip trays, flexible lines at the hinge |
-| Leak or spill | Inventory balance | Reservoir low alarm | E-stop | Drip trays under the reservoir and each vault, GFCI strip, 12 V only, electronics above the water |
+| Tower overfill | Fill stop at LSH-x01 100 mm; MANUAL stops there too; HAND is hold-to-run | HIGH: LSHH, or LSH still made 20 s after the fill valve closed | LSHH float drops K-201 / K-301 at 115 mm, cutting the fill-valve coil in AUTO and HAND | 3/8 in overflow standpipe at 125 mm on its own 1/2 in tube, then the valve-house drip tray |
+| Pump dry run | LSL-100 dry for 3 s trips the pump | Reservoir LOW at 38 mm | LSLL-100 float in the K1 chain at 32 mm | Sizing: only a leak can take the level that low |
+| Dead-head | Pump starts only after a fill valve is proven open; no-flow trip in 2 s | No-flow alarm | K-FD: the pump runs only while a fill valve has power | – |
+| Burst or pulled-off line | Fill-timeout and flow-mismatch trips, latched | Leak trip alarms | Drip-tray floats TF-A, TF-B and TF-S in the K1 chain | Drip trays, sleeve to the reservoir, RTU boxes 20 cm from penetrations |
+| Board lifted with water in the towers | Drain-before-lift procedure, SAFE TO LIFT on the HMI | HMI shows board up (GPIO39) | ZS-001 in the K1 chain; the pump stays off until RESET | Retained roofs and covers, flexible lines at the hinge |
+| Unattended restart | Every trip latches until RESET or HOA to OFF | Pump tripped alarm | HAND springs back to OFF | – |
+| Valve coil heat | – | – | – | 100 % duty valves, vented ASA covers, valves on standoffs |
 
 ## Network (proposal, aligned with the legacy plan)
 
@@ -330,13 +325,18 @@ Ways to cut cost:
 
 ## Commissioning tests (before any demo)
 
-1. **Slope check:** pour water into each return at the tank end and watch it reach the reservoir with no standing water under the board.
-2. **Leak test:** run each line for 30 minutes with towels under the vaults and the reservoir.
-3. **Overflow capacity:** force a fill valve open (HAND, with the HH float jumpered out) and confirm the overflow keeps up with the pump. Remove the jumper afterwards.
-4. **HH trip:** lift each HH float and confirm its fill valve closes while the RTU still commands it open.
-5. **Dry-run trip:** lower the reservoir and confirm the LSLL float stops the pump in AUTO and in HAND.
-6. **Pipe bridge:** run the longest train over the crossing at full speed. Then, with the tanks drained, lift the board to its full angle and confirm that no hinge-line tube kinks or pulls off, no cable goes tight, and ZS-001 stops the pump.
-7. **Inventory and demand calibration:** record V100 + V200 + V300 at three states. Record each needle valve's flow at 80 mm and at 20 mm for the simulator.
+1. **Bench flow test first (M1):** with one valve and the pump on the table, measure the fill flow through the valve and the gravity drain flow before buying the rest.
+2. **Jar leak test:** each jar full on a paper towel for 24 hours, and again after any fitting change.
+3. **Float sense and layout:** meter each float (closed when wet or dry, as drawn) and check the 1:1 lid template clearances before fitting.
+4. **Slope check:** pour water into each return at the tower end and watch it reach the reservoir with no standing water under the board.
+5. **Leak test:** run each line for 30 minutes with towels under the valve houses and the reservoir.
+6. **Overflow capacity:** with the tower on a tray on the table, never on the board, open HV-101 fully, jumper LSHH (tag the jumper) and hold HAND. Confirm the overflow keeps up with the pump. Remove the jumper afterwards.
+7. **HH trip:** lift each HH float and confirm its fill valve closes while the RTU still commands it open.
+8. **Dry-run and leak trips:** lower the reservoir and confirm LSLL-100 stops the pump in AUTO and in HAND. Lift each drip-tray float and confirm the same. Each time, confirm the pump stays off until RESET or HOA to OFF.
+9. **HAND:** release HAND and confirm the switch springs back to OFF and the pump stops.
+10. **Valve heat:** after 30 minutes with a supply valve open, measure the coil and the cover; stop if the print passes about 60 °C.
+11. **Pipe bridge and lift:** run the longest train over the crossing at full speed. Then drain the towers, wait for SAFE TO LIFT, lift the board to its full angle and confirm that no hinge-line tube kinks or pulls off, no cable goes tight, the roofs stay on and ZS-001 stops the pump.
+12. **Calibration:** write the measured float heights and jar area to the PLC settings. Set NO_FLOW to about 60 % of the measured fill flow and FILL_TIMEOUT_S to about twice the slowest band. Record each demand valve's flow at fill stop and at the low float for the simulator.
 
 ## Decisions for Greg
 
