@@ -57,7 +57,7 @@ uses. It is not a certified runtime: commissioning happens on real OpenPLC.
 
 ## How the station is controlled
 
-- **Float-only towers** (Greg's call) in a screw-lid jar (v0.5). Each tower has four floats:
+- **Float-only towers** in a screw-lid jar (v0.5). Each tower has four floats:
   LSL-x01 at 15 mm (sector lights, emergency floor), LSL-x02 at 45 mm (fill start), LSH-x01 at
   100 mm (fill stop) and LSHH-x01 at 115 mm (hard trip of the fill valve). The heights are settings
   for the estimates and the drawing; the floats themselves do the control. The screen shows which

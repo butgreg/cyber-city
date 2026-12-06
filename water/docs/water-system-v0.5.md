@@ -1,21 +1,21 @@
-<!-- Markdown copy of the living doc https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s (revision 61) as of 2026-12-06. The doc is the source of truth. -->
+<!-- Markdown copy of the living doc https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s (revision 77) as of 2026-12-06. The doc is the source of truth. -->
 
 # Water System v0.5: Main Reservoir and Sector Tanks
 
-2026-12-05 · Draft for Greg's review. Anything marked **GUESS** needs a measurement or a decision.
+2026-12-05 · Draft for review. Anything marked **GUESS** needs a measurement or a decision.
 
 Changed on 6 Dec 2026: the Critical and High findings of the [hardware damage-risk review](https://claude.ai/artifact/RzteZV6xBWzDnBtrzJPq49) and its simple Medium ones are folded into the sections below: jar fittings, leak test, retained roof and float layout checks (v0.5), valve houses (v0.4), layout and lifting rules, control philosophy, layers of protection and commissioning tests. Wiring changes are in the wiring plan; control changes are in `water/plc/` (TAG_MAP.md). In the simulator, a fill tube pulled off at a valve house now spills about 0.7 L instead of 4.8 L, and the pump does not restart. Still open: M1, a bench flow test of one valve and the pump before buying the rest, and M2, a pump sump with LSLL-100 set 10 mm above the level where the pump first draws air.
 
 ## v0.5 update: towers built around a screw-lid jar
 
-Greg asked whether the towers could be built around a plastic water bottle. He then picked the easier option: a wide-mouth, screw-lid clear plastic jar (2026-12-06). This section overrides the tower details in v0.4 below. Everything else in v0.4 stands: placement, piping, valve houses, float-only level and budget cuts.
+The towers are built around a wide-mouth, screw-lid clear plastic jar (decided 2026-12-06). This section overrides the tower details in v0.4 below. Everything else in v0.4 stands: placement, piping, valve houses, float-only level and budget cuts.
 
-- **Vessel:** a clear plastic wide-mouth jar with a screw lid, about 95 mm inside diameter x 140 mm inside height (about 0.9 L). Sizes are a GUESS: measure the jar you buy, then rescale the float heights and tell the controller (it keeps heights and volume as settings). PET or PP both work. Avoid glass. Leak-test each jar full on a paper towel for 24 hours before it goes on the board, and again after any fitting change.
+- **Vessel:** a clear plastic wide-mouth jar with a screw lid, about 95 mm inside diameter x 140 mm inside height (about 0.9 L). Sizes are a GUESS: measure the purchased jar, then rescale the float heights and tell the controller (it keeps heights and volume as settings). PET or PP both work. Avoid glass. Leak-test each jar full on a paper towel for 24 hours before it goes on the board, and again after any fitting change.
 - **No cutting.** Floats screw down through four ~10 mm holes in the lid on stems of different lengths. Unscrewing the lid lifts all four out together for service. The fill inlet goes through the centre of the lid and ends at 132 mm, an air gap above the overflow, aimed at the wall away from the floats. The lid also gets a small screened vent.
 - **Float layout.** Before drilling, print a 1:1 lid template and check at least 5 mm clearance around each float's full travel, the standpipe and the inlet. Stiffen the float stems with threaded rod in printed sleeves. Meter each float's sense (closed when wet or dry, as drawn) before fitting it: an upside-down LSLL would run the pump only when dry.
 - **Bottom fittings:** the jar's flat bottom takes two bulkheads with gaskets, about 55 mm apart: a 1/4 in for the outlet, flush with the floor, and a 3/8 in (8 to 10 mm bore) for the overflow standpipe, which rises to 125 mm. Drill with a step drill at low speed and clamp each bulkhead between printed flat backing rings inside and out. Both drop straight through the floor plate into the board. The overflow runs on its own 1/2 in OD tube with continuous fall to the reservoir.
 - **Float heights** (mm above the jar's inner floor): LSHH-x01 hard trip 115, LSH-x01 fill stop 100, LSL-x02 fill start 45, LSL-x01 service lights and low-low 15, overflow standpipe top 125. Fill band 45 to 100 = about 390 mL. Fire reserve band 15 to 45. Inside area about 71 cm², so 7.1 mL per mm.
-- **Printed parts:** ASA (no filament on hand, to buy; Greg, 6 Dec) shell ID 102 / OD 110 with a sight slot, a floor plate (5 mm) with two holes, four 12 x 12 mm legs 80 mm tall, X-braced and strapped. The cone roof is 125 mm across x 38 mm tall with a vent cap. It is held by a bayonet or two screws plus a short tether, because at 47 degrees a loose roof slides off, and it comes off only for service. The 8-core float cable leaves through a notch in the lid/roof seat with about 10 cm of slack, then runs down a 6 mm channel printed in the rear leg (away from the audience), through a sealed grommet in the plywood to the RTU box. The tower is about 281 mm overall above the board, with a 125 mm footprint. Tower centres are unchanged.
+- **Printed parts:** ASA (no filament on hand, to buy) shell ID 102 / OD 110 with a sight slot, a floor plate (5 mm) with two holes, four 12 x 12 mm legs 80 mm tall, X-braced and strapped. The cone roof is 125 mm across x 38 mm tall with a vent cap. It is held by a bayonet or two screws plus a short tether, because at 47 degrees a loose roof slides off, and it comes off only for service. The 8-core float cable leaves through a notch in the lid/roof seat with about 10 cm of slack, then runs down a 6 mm channel printed in the rear leg (away from the audience), through a sealed grommet in the plywood to the RTU box. The tower is about 281 mm overall above the board, with a 125 mm footprint. Tower centres are unchanged.
 - **Flows:** set the HV-101 fixed throttle to about 0.8 L/min. The level then rises about 1.9 mm/s, so the gap between fill stop and hard trip (15 mm) is about 8 s, and a full fill takes about 30 s. Set HV-x03 for about 0.15 L/min demand, which drains the fill band in about 2.6 min. Confirm both on the bench with the real valve first (review item M1): its 1.5 mm orifice may choke the fill and the drain.
 - **Reservoir:** charge unchanged at 8.9 L. With both towers full, the reservoir now sits around 59 mm, which leaves more margin above LSL-100 (38) than v0.4 did.
 - **Cost:** jars are about $2-4 each, replacing the acrylic tube or liner and the sealed bottom it needed.
@@ -29,12 +29,12 @@ Greg asked whether the towers could be built around a plastic water bottle. He t
 
 ## v0.4 update: budget, drawings and dimensions
 
-Greg asked to be more budget-conscious, keep the two water towers, and refine the plan with schematics, diagrams, mockups and dimensions. Where this section differs from the v0.3 sections below, this section wins. The electrical schematic, parts list and cost live only in the wiring plan.
+The v0.4 goals are to lower cost, keep the two water towers, and refine the plan with schematics, diagrams, mockups and dimensions. Where this section differs from the v0.3 sections below, this section wins. The electrical schematic, parts list and cost live only in the wiring plan.
 
 ### What changed from v0.3
 
 - **Round towers, one printable design for both.** Clear liner 130 mm ID x 170 mm inside a printed PETG shell, OD 146 mm. Cone roof 160 mm across x 45 mm tall, 20 mm screened vent cap. Four 14 x 14 mm legs, 80 mm tall, X-braced and strapped. About 311 mm overall above the board. 100% = 119 mm = 1.58 L.
-- **Tower setpoints** (mm above liner floor), floats only (Greg's choice, no ultrasonic): LSHH-x01 hard trip 119, LSH-x01 fill stop 103, LSL-x02 fill start 60, LSL-x01 service lights 17; overflow lip 130. Derived alarms: HIGH = LSHH made, or LSH still made 20 s after the fill valve closed while that sector's supply is open (as built in water/plc/); LOW = LSL-x02 clear > 90 s while calling for fill (normal 60 -> 103 fill ~25 s); LOW-LOW = LSL-x01 clear. Fire reserve = 17-60 mm band. Roof carries only the float hanger rod and inlet.
+- **Tower setpoints** (mm above liner floor), floats only (no ultrasonic): LSHH-x01 hard trip 119, LSH-x01 fill stop 103, LSL-x02 fill start 60, LSL-x01 service lights 17; overflow lip 130. Derived alarms: HIGH = LSHH made, or LSH still made 20 s after the fill valve closed while that sector's supply is open (as built in water/plc/); LOW = LSL-x02 clear > 90 s while calling for fill (normal 60 -> 103 fill ~25 s); LOW-LOW = LSL-x01 clear. Fire reserve = 17-60 mm band. Roof carries only the float hanger rod and inlet.
 - **Reservoir LT-100 dropped (budget).** Floats only: LSL-100 alarm 38 mm, LSLL-100 trip 32 mm hard-wired in the K1 chain. HMI shows OK / LOW / LOW-LOW.
 - **Pump bypass dropped (budget).** HV-101 is a fixed throttle. P-101 starts only after a fill valve is proven open and stops if FT-101 shows no flow within 2 s.
 - **Fill main:** tee at the pump stand, then one unbroken 3/8 in OD tube to each valve house; no joints over the board outside valve houses.
@@ -73,7 +73,7 @@ Placement image: `water/docs/water-system-v0.3-placement.png` in the repo (also 
 
 | Item | Where (scan coordinates) | Footprint | Height | Notes |
 |---|---|---|---|---|
-| T-100 main reservoir + P-101 pump | Table beside the back-left corner, X −47 to −17, Z 40 to 80 | 30 × 40 cm | 10 cm tub | Confirmed by Greg (6 Dec): this table space is free, plus a separate shelf beside the tub for the pump station |
+| T-100 main reservoir + P-101 pump | Table beside the back-left corner, X −47 to −17, Z 40 to 80 | 30 × 40 cm | 10 cm tub | Confirmed (6 Dec): this table space is free, plus a separate shelf beside the tub for the pump station |
 | RTU-100 + 12 V supply | Own shelf beside the reservoir, never over it | – | – | Pump station |
 | T-200 Tank A, Sector A (west half) | Infield west, X 6 to 21, Z 13 to 29, between the left curve and B1/B4 | 15 × 16 cm stand | Tank floor 8 cm above the board, top about 25 cm | Elevated tank |
 | T-300 Tank B, Sector B (east half) | Infield east, X 104 to 119, Z 13 to 29, between B2/B8 and the right curve | 15 × 16 cm stand | As Tank A | Elevated tank |
@@ -92,7 +92,7 @@ Placement image: `water/docs/water-system-v0.3-placement.png` in the repo (also 
 - Drill holes through the plywood with a 1-2 mm gap around the tube and seal them with silicone, so spills on the grass surface don't run down the tubes.
 - 19 mm plywood takes wood screws well, so screw the tower legs through it with washers underneath rather than into the grass layer alone.
 
-**Sightlines.** The tanks are about 25 cm tall against buildings of 4-13 cm, so they read as the town's water towers. They stand at the west and east ends of the infield, so they do not hide the main buildings from the front edge. **GUESS:** the audience faces the front edge. Greg (6 Dec): "The side where the tablet is mounted would be on the audience's right." Still open: which board edge the tablet is mounted on, which fixes the audience edge and where the low-level lamps and sight slots face.
+**Sightlines.** The tanks are about 25 cm tall against buildings of 4-13 cm, so they read as the town's water towers. They stand at the west and east ends of the infield, so they do not hide the main buildings from the front edge. **GUESS:** the audience faces the front edge. The side where the tablet is mounted is on the audience's right. Still open: which board edge the tablet is mounted on, which fixes the audience edge and where the low-level lamps and sight slots face.
 
 **Stability.** A full tank weighs about 1.9 kg at 8 cm above the board. Screw the stand to the board.
 
@@ -152,7 +152,7 @@ A closed top helps with the 47-degree board lift: splashes stay inside, and resi
 
 **3D-printed towers.** FDM prints are not reliably watertight: water weeps through gaps between layers and lines. So the recommended split is that the print does the look and the structure, and a clear off-the-shelf vessel holds the water.
 
-- **Printed parts:** legs and stand, the tower shell and the cone roof with its vent cap and service hatch. Print them in ASA (to buy, per Greg 6 Dec) rather than PLA, because PLA softens and creeps over months in damp conditions. Use 4 or more walls and 40 % or more infill on the legs. Leave a vertical sight window in the shell, or make the shell a frame, so the clear liner shows the level. Fasten the legs to the board with steel bolts or heat-set inserts, sized for the 47-degree lift. Print a cable and tube channel down one leg to the board hole.
+- **Printed parts:** legs and stand, the tower shell and the cone roof with its vent cap and service hatch. Print them in ASA (to buy) rather than PLA, because PLA softens and creeps over months in damp conditions. Use 4 or more walls and 40 % or more infill on the legs. Leave a vertical sight window in the shell, or make the shell a frame, so the clear liner shows the level. Fasten the legs to the board with steel bolts or heat-set inserts, sized for the 47-degree lift. Print a cable and tube channel down one leg to the board hole.
 - **Wet vessel (liner):** a clear acrylic tube with a glued acrylic base, or a round clear food container, sitting inside the shell. A tube about 13 cm across matches the round option above. Recalculate the span from the tube's real inside diameter (1.58 L divided by the inside area).
 - **As few holes below the water line as possible:** only two bulkhead fittings through the flat base, one for the outlet and one for the overflow standpipe. Each gets a rubber gasket. Hang both floats vertically from the roof on a printed float tree or rod, so there are no side-wall holes. The inlet, float leads and sensor pass through the roof in cable glands.
 - **Roof mounts:** print a boss or sleeve for the A02YYUW sized to the actual sensor (measure it before printing), so its face sits 30 mm or more above the overflow lip. Add a boss for the float tree and one for the inlet.
@@ -234,14 +234,14 @@ Each site is its own RTU (an ESP32 running Modbus TCP), as real tank sites are r
 
 Totals: 3 ultrasonic sensors, 5 floats, 4 solenoid valves (about 1.1 A each), 1 flow meter, 7 relay outputs, plus HH relays K-201 and K-301. The 12 V supply is 10 A, because the worst-case load is about 7 A with all four valves open. Circuits, pins and the full parts list (about $392 with a laptop controller on Wi-Fi) are in the wiring plan.
 
-## Control philosophy (for the software thread)
+## Control philosophy
 
 **Modes.** Hand-Off-Auto plus Local/Remote at the pump station. HAND is hard-wired and hold-to-run: the HOA HAND position springs back to OFF, so HAND fills only while the presenter holds it. It runs the pump through K1 and K-FD and opens both fill valves through K-HAND, downstream of the LSHH relays, so the E-stop, board switch, LSLL, drip-tray floats and high-high floats still apply. The HMI adds MODE (AUTO or MANUAL), a fill request per tower and open/close for each sector supply valve. MANUAL fills a tower only up to its fill-stop float, then clears the request.
 
 **Fill calls.** A tower calls for water when its fill-start float (LSL-x02, 45 mm) goes dry and stops calling when its fill-stop float (LSH-x01, 100 mm) is wet. Float heights and jar area are PLC settings, so measured values need no code change.
 
 **One tank at a time.** This keeps the flow split predictable and makes FT-101 attributable to one tank.
-- If both call, the **priority sector** fills first (**GUESS**: Sector B; Greg to decide).
+- If both call, the **priority sector** fills first (**GUESS**: Sector B; to be decided).
 - If the waiting tower stays below fill start for SHARE_S (60 s), fill both and share the flow.
 - If one fill lasts more than MAX_FILL_S (180 s) and the other tower is waiting, switch towers.
 
@@ -338,11 +338,11 @@ Ways to cut cost:
 11. **Pipe bridge and lift:** run the longest train over the crossing at full speed. Then drain the towers, wait for SAFE TO LIFT, lift the board to its full angle and confirm that no hinge-line tube kinks or pulls off, no cable goes tight, the roofs stay on and ZS-001 stops the pump.
 12. **Calibration:** write the measured float heights and jar area to the PLC settings. Set NO_FLOW to about 60 % of the measured fill flow and FILL_TIMEOUT_S to about twice the slowest band. Record each demand valve's flow at fill stop and at the low float for the simulator.
 
-## Decisions for Greg
+## Open items
 
-1. **Under the board:** answered: it is open underneath and lifts at the front on a hinge. The front lifts about 76 cm (about 47 degrees). Still to measure: board thickness and the space below it.
-2. **Railroad scale:** answered: 1:67, so the bridge needs at least 11 cm above the railhead. Still to measure: the tallest car.
+1. **Under the board:** settled: it is open underneath and lifts at the front on a hinge. The front lifts about 76 cm (about 47 degrees). Still to measure: board thickness and the space below it.
+2. **Railroad scale:** settled: 1:67, so the bridge needs at least 11 cm above the railhead. Still to measure: the tallest car.
 3. **Sectors:** is the west/east split right (west: B1, B4, B7; east: B2, B3, B5, B6, B8), and which sector fills first?
-4. **Reservoir footprint:** is there room for 30 × 40 cm on the table at the back-left? Answered by Greg (6 Dec): yes, and a separate shelf for the pump station.
+4. **Reservoir footprint:** is there room for 30 × 40 cm on the table at the back-left? Confirmed (6 Dec): yes, and a separate shelf for the pump station.
 5. **Network:** legacy 172.16.3.0/24 or the 192.168.50.x draft?
 6. **Sector supply valves:** the same NC valves (recommended for budget and spares), or pricier normally open valves for realistic fail-open behaviour?

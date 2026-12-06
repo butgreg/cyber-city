@@ -7,7 +7,7 @@ def dim(a,p0,p1,txt,off=(0,0),fs=7.5,rot=0):
     a.annotate('',xy=p1,xytext=p0,arrowprops=dict(arrowstyle='<->',lw=0.8))
     a.text((p0[0]+p1[0])/2+off[0],(p0[1]+p1[1])/2+off[1],txt,fontsize=fs,ha='center',va='center',rotation=rot,bbox=dict(fc='w',ec='none',pad=0.5))
 # ---------- elevation section (mm), x=0 centerline, y=0 board top
-# Vessel: wide-mouth screw-lid clear plastic jar, ID 95 x 140 inside (GUESS: measure the jar you buy and rescale).
+# Vessel: wide-mouth screw-lid clear plastic jar, ID 95 x 140 inside (GUESS: measure the purchased jar and rescale).
 LEG=80; PL=5; JH=140; R_IN=47.5; R_JO=50; R_SH=55; LID=8; CONE=38; RB=62.5
 ax.add_patch(Rectangle((-100,-19),200,19,fc='#c9e3b5',ec='k',lw=0.8)); ax.text(-98,-12,'3/4 in plywood board (grass finish)',fontsize=7)
 for xl in (-R_SH,R_SH-12): ax.add_patch(Rectangle((xl,0),12,LEG,fc='#ddd',ec='k'))

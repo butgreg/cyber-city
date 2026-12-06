@@ -8,8 +8,8 @@ Last change: 2026-12-06, hardware damage-review fixes: leak trips (fill timeout 
 mismatch and LSL-100 now stop the pump), K1-chain trip latched until RESET or HOA to OFF,
 MANUAL fill ends at the fill-stop float, setpoint floors, SAFE_TO_LIFT (HR 26), K-FD moved
 into the common pump feed. Before that, v0.5 screw-lid jar towers: float heights and jar area became
-settings (%MW26-30). Before that: float-only tower level (Greg), LT-100 and the pump bypass dropped,
-FD and LSL-100 added to RTU-100, K-HAND fill path, Greg's scenario 3 picks (beacon, ACK,
+settings (%MW26-30). Before that: float-only tower level, LT-100 and the pump bypass dropped,
+FD and LSL-100 added to RTU-100, K-HAND fill path, scenario 3 design choices (beacon, ACK,
 vendor test).
 
 ## Network
@@ -114,8 +114,8 @@ registers 100-101, 110, 120.
 
 The floats themselves start and stop the fill, so the heights in HR 1050-1054 do not change
 control. They feed the stored-volume, demand and time-to-empty estimates, the flow-mismatch
-limit (1.5 x the biggest band), and the HMI drawing. The v0.5 values are GUESSES until Greg
-measures his jar; put the measured numbers there. They must rise in order (LSL < start < stop < HH).
+limit (1.5 x the biggest band), and the HMI drawing. The v0.5 values are GUESSES until the
+jar is measured; put the measured numbers there. They must rise in order (LSL < start < stop < HH).
 
 **Write rules.** The PLC cannot refuse a Modbus write, so it puts refused values back on the
 next scan and the HMI reads back to see it. In LOCAL every request above is put back,
@@ -150,7 +150,7 @@ the pump stays off until RESET or HOA to OFF. Bits 5-7 and 11-14 are latched pum
 Interlocks (INTERLOCKS): 0 K1 chain open, 1 reservoir LOW-LOW or drip tray wet, 2 pump tripped (RESET needed),
 3 no fill valve proven open, 4 min-off timer, 5 no RTU-100 comms, 6 HOA not in AUTO.
 
-Beacon XA-100 is on while any alarm is active, whatever ACK says (Greg's scenario 3 pick). It
+Beacon XA-100 is on while any alarm is active, whatever ACK says (scenario 3 design). It
 uses the real alarms, so VENDOR_TEST cannot hide a LOW from it. The horn XA-101 (optional, and
 the HMI's horn indicator) is on while an alarm is unacknowledged.
 

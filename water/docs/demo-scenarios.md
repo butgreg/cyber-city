@@ -1,4 +1,4 @@
-<!-- Markdown copy of the living doc https://claude.ai/artifact/7qxQYhgh94QBykQCRzXGaV (revision 47) as of 2026-12-06. The doc is the source of truth. -->
+<!-- Markdown copy of the living doc https://claude.ai/artifact/7qxQYhgh94QBykQCRzXGaV (revision 55) as of 2026-12-06. The doc is the source of truth. -->
 
 # Water Station Demo: Presenter Script & Scenario Design
 
@@ -10,9 +10,9 @@ The demo runs five scripted scenarios on one water station in about 20 minutes: 
 
 **Story arc.** The audience first learns what normal looks like (towers filling between their floats, one HMI polling once a second). A "vendor" account then takes control and stops the pump. Next the attacker hides the damage by freezing one tower on screen while it visibly drains. Then the operator screen goes dark and the station keeps running on its own. Finally the operator detects, contains, and recovers using local control.
 
-**Station setup.** One reservoir and pump (P-101) fill two sector water towers, Tank A (west) and Tank B (east), one at a time. Each tower drains by gravity back to the reservoir as town demand. The towers are **float-only** (Greg's call): each has floats at 15 mm (sector lights and emergency floor), 45 mm (fill start), 100 mm (fill stop) and 115 mm (high-high hard trip). There is no analog level sensor, so the screen shows which band the water is in, not a smooth level. The controller is **OpenPLC Runtime v4 on a Raspberry Pi**, running the Structured Text program `water_station.st`. It polls three ESP32 RTUs over Modbus TCP and serves the HMI on port 502. The presenter laptop is the HMI and the monitoring station, fed by a mirror port on the managed switch.
+**Station setup.** One reservoir and pump (P-101) fill two sector water towers, Tank A (west) and Tank B (east), one at a time. Each tower drains by gravity back to the reservoir as town demand. The towers are **float-only**: each has floats at 15 mm (sector lights and emergency floor), 45 mm (fill start), 100 mm (fill stop) and 115 mm (high-high hard trip). There is no analog level sensor, so the screen shows which band the water is in, not a smooth level. The controller is **OpenPLC Runtime v4 on a Raspberry Pi**, running the Structured Text program `water_station.st`. It polls three ESP32 RTUs over Modbus TCP and serves the HMI on port 502. The presenter laptop is the HMI and the monitoring station, fed by a mirror port on the managed switch.
 
-**Source of truth.** Addresses, alarm bits and defaults come from `water/plc/TAG_MAP.md` in the repo, which the controller thread owns. This doc tracks it; if they ever disagree, TAG_MAP.md wins. The registers each scenario touches are listed in the scenario below.
+**Source of truth.** Addresses, alarm bits and defaults come from `water/plc/TAG_MAP.md` in the repo. This doc tracks it; if they ever disagree, TAG_MAP.md wins. The registers each scenario touches are listed in the scenario below.
 
 **Guesses to confirm.** Marked *(guess)* below. The main ones are the HMI and vendor-host IP addresses, and that the vendor is a second device routed (not NATed) through the OpenWrt router so its own IP shows in the traffic. The register map itself is now settled.
 
@@ -95,7 +95,7 @@ OpenPLC v4 has no web login page like v3's, so there is no "default password" ve
 3. Point at the pump as it stops and the towers start to fall. "Two messages. Switch it to manual, then tell it the pump is off."
 4. Point at the screen. "The screen isn't lying yet. It says manual, pump off. If an operator is watching, they'd see it."
 5. Switch to the Suricata alert. "And the network sensor sees a computer that has never written to this controller suddenly writing to it."
-6. Leave the towers draining into scenario 3, or press "Reset to baseline" first. *(ask: run 2 and 3 as one continuous attack, or reset between?)*
+6. Leave the towers draining into scenario 3, or press "Reset to baseline" first. *(open item: run 2 and 3 as one continuous attack, or reset between?)*
 
 **Talking points**
 
@@ -136,7 +136,7 @@ The attacker turns on the controller's vendor test mode for one tower, so its ba
 
 As built today, two things break the scenario 3 reveal. The beacon is a relay output on RTU-100, so any network client can silence it by sending ACK. The controller also still raises the low-level alarm while the level display is frozen. The towers now use floats only, at 15 mm (service lights), 45 mm (fill start), 100 mm (fill stop) and 115 mm (high-high). So "freeze the level" now means holding the HMI's float bits, or the step level built from them, at a normal-looking step.
 
-Decided (Greg, 2026-12-05): options 1 + 4 + 5. The lamps are in the wiring plan as XL-203 (Tower A) and XL-303 (Tower B). That means a lamp on each tower's 45 mm float, the controller fix, and test mode hiding the alarm. It costs about $4 for both towers and makes the line "software can't lie to it" true. Prices are rough estimates, not checked carts.
+Decided (2026-12-05): options 1 + 4 + 5. The lamps are in the wiring plan as XL-203 (Tower A) and XL-303 (Tower B). That means a lamp on each tower's 45 mm float, the controller fix, and test mode hiding the alarm. It costs about $4 for both towers and makes the line "software can't lie to it" true. Prices are rough estimates, not checked carts.
 
 | # | Option | Rough cost | Can the network silence it? | Trade-offs |
 | --- | --- | --- | --- | --- |
@@ -181,7 +181,7 @@ The operator screen loses contact with the controller, and the station keeps cyc
 
 The operator cuts off the vendor path, takes local control at the panel, restores the known-good configuration, and proves the process is healthy by checking the tank, not just the screen.
 
-**Starting state.** Recovery needs the compromise in place. Console button "Re-stage compromise" re-runs the scenario 3 script in a few seconds after scenario 4. *(ask: or run the order 1, 4, 2, 3, 5 so the attack flows straight into recovery with no re-stage)*
+**Starting state.** Recovery needs the compromise in place. Console button "Re-stage compromise" re-runs the scenario 3 script in a few seconds after scenario 4. *(open item: or run the order 1, 4, 2, 3, 5 so the attack flows straight into recovery with no re-stage)*
 
 |  | Detail |
 | --- | --- |
@@ -206,7 +206,7 @@ The operator cuts off the vendor path, takes local control at the panel, restore
 - Recovery depends on preparation: a saved configuration and program, a way to cut remote access fast, and staff who can run the station by hand.
 - Note the gap the review found: today LOCAL only works because the program puts writes back. If an attacker is faster than the scan, or the switch is in REMOTE, that protection is softer than "a person standing here" sounds. Say that honestly.
 - Afterwards: rotate shared passwords, require MFA and time-limited vendor access, lock down or remove the test mode, and keep the detections from this demo.
-- Ties to EPA and CISA guidance for water systems on remote access and exposed HMIs. *(guess: you may want a slide with a specific advisory)*
+- Ties to EPA and CISA guidance for water systems on remote access and exposed HMIs. *(guess: a slide citing a specific advisory may help)*
 
 ## Detection appendix
 
@@ -285,11 +285,11 @@ Z2 and Z3 go in one script file, so Z3 can use the hmi constant from the module.
 
 **Zeek Z4, ignored writes (scenario 5).** Pair each write to HR 1025 with the next read of HR 1025 from the same client and flag a mismatch. This shows a client trying to change a station that is in LOCAL.
 
-## Open questions
+## Open items
 
 - [ ] Confirm the HMI and vendor-host IPs (TAG\_MAP.md marks 172.16.3.20 and 10.99.0.50 as guesses).
 - [ ] Vendor host: a separate device, or a VM on the presenter laptop?
 - [ ] Run scenarios 2 and 3 as one continuous attack, or reset between them?
 - [ ] Running order: 1-2-3-4-5 with a re-stage before recovery, or 1-4-2-3-5?
-- [ ] Does the OpenPLC program expose a config/program hash the "Restore known-good" step can show? The controller thread is building this.
+- [ ] Does the OpenPLC program expose a config/program hash the "Restore known-good" step can show? This is in progress in the controller program.
 - [ ] Audience and time slot: is about 20 minutes right, and is this for CPT 174 classmates or a general audience?

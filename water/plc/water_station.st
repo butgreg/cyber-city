@@ -38,7 +38,7 @@ FUNCTION_BLOCK HeartbeatMonitor
 END_FUNCTION_BLOCK
 
 (* ---------------------------------------------------------------------- *)
-(* One sector tower site, float-only level (Greg's call). Float heights, v0.5 jar
+(* One sector tower site, float-only level. Float heights, v0.5 jar
    (GUESS until measured; they are settings, used only for estimates and the HMI):
      LSL-x01  15 mm  service lights / emergency floor
      LSL-x02  45 mm  fill start
@@ -426,7 +426,7 @@ PROGRAM WaterStation
       SP_NoFlow := 400;   (* mL/min; GUESS: calibrate FT-101 *)
       SP_ShareS := 60;    (* about 60 -> 41 mm at 250 mL/min: the fire reserve *)
       SP_LowS := 90;
-      (* v0.5 screw-lid jar, 95 mm ID: GUESS until Greg measures it *)
+      (* v0.5 screw-lid jar, 95 mm ID: GUESS until the jar is measured *)
       SP_LslMM := 15; SP_StartMM := 45; SP_StopMM := 100; SP_HhMM := 115; SP_MlPerMmX100 := 710;
       SP_InitMark := 12345;
     END_IF;
@@ -729,7 +729,7 @@ PROGRAM WaterStation
   END_IF;
   H_Ack := 0;
   H_Reset := 0;
-  (* Greg's scenario 3 pick: the beacon stays on while any alarm condition is
+  (* Scenario 3 design: the beacon stays on while any alarm condition is
      present; ACK only silences the horn *)
   XA100_Beacon := (Act1 <> 16#0000) OR (Act2 <> 16#0000);
   XA101_Horn := (S_Unack1 <> 16#0000) OR (S_Unack2 <> 16#0000);

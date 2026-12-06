@@ -52,7 +52,7 @@ class TankDI(IntEnum):
 
 
 class TankIR(IntEnum):
-    HEARTBEAT = 0       # float-only towers (Greg, v0.4): no level transmitter
+    HEARTBEAT = 0       # float-only towers (v0.4): no level transmitter
 
 
 class TankCO(IntEnum):
@@ -168,7 +168,7 @@ INTERLOCKS = ["E-stop / board up / LSLL / drip tray", "Reservoir low-low or drip
 BANDS = ["empty (below low float)", "low (below fill start)", "normal", "full (above fill stop)", "HIGH-HIGH"]
 RES_STATES = ["OK", "LOW", "LOW-LOW", "unknown"]
 
-# Geometry (v0.5 design: screw-lid jar, 95 mm ID; GUESS until Greg measures it)
+# Geometry (v0.5 design: screw-lid jar, 95 mm ID; GUESS until the jar is measured)
 TANK_ML_PER_MM = 7.1        # ~71 cm2
 RES_ML_PER_MM = 120.0       # 40 x 30 cm tub
 TANK_OVERFLOW_MM = 125      # standpipe top

@@ -1,4 +1,4 @@
-<!-- Markdown copy of the living doc https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT (revision 341) as of 2026-12-06. The doc is the source of truth. Drawings are in drawings/. -->
+<!-- Markdown copy of the living doc https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT (revision 351) as of 2026-12-06. The doc is the source of truth. Drawings are in drawings/. -->
 
 # Water Station Wiring Plan and Parts List (v2, three tanks)
 
@@ -13,7 +13,7 @@ Decisions in this version (each one can change):
 - **Three ESP32 RTUs instead of one Pi wired to everything.** Each site is its own Modbus TCP device, like a real tank site, so the network shows three field devices to monitor and attack. OpenPLC polls them as Modbus slave devices.
 - **Relay drivers throughout.** Each RTU has a 2-channel HIGH-trigger relay board, so outputs stay off while a board boots or crashes. The RTU firmware also turns its outputs off when the PLC stops writing.
 - **Every float that guards a load drives a 12V relay coil, never the load itself.** The floats are rated 0.5A, the pump draws up to 1A and each valve up to 1.1A.
-- **Level by float switches only (Greg, 5 Dec).** Four floats per tower: service light 15 mm, fill start 45 mm, fill stop 100 mm, high-high trip 115 mm (Water System v0.5 jar towers). No analog level sensor, so the HMI shows level in steps.
+- **Level by float switches only (decided 5 Dec).** Four floats per tower: service light 15 mm, fill start 45 mm, fill stop 100 mm, high-high trip 115 mm (Water System v0.5 jar towers). No analog level sensor, so the HMI shows level in steps.
 - **Leaks stop the pump in hardware.** A float in each valve-house drip tray and one under the sleeve exit sit in the K1 chain, so a burst line stops the pump in AUTO and HAND. The PLC also trips the pump on a fill timeout, a flow mismatch and a low reservoir.
 - **No unattended restart.** HAND is hold-to-run, and after the K1 chain drops, AUTO stays off until RESET on the HMI or the Hand-Off-Auto switch goes to OFF.
 - **YF-S401 flow meter.** The pump is throttled to about 0.8 L/min, inside the YF-S401's 0.3 to 6 L/min range.
@@ -136,7 +136,7 @@ The relay boards are HIGH-trigger, so the ESP32's weak boot-time pin states leav
 | RTU-200 Tank A, 172.16.3.52 | %IX101.0 LSL-201 service-light float, .1 fill valve powered, .2 supply valve powered, .3 LSHH-201 healthy, .4 fill-start float LSL-202 (45 mm), .5 fill-stop float LSH-201 (100 mm), .6 to .7 spare | %QX101.0 XV-201 fill, .1 XV-202 supply | %IW110 RTU-200 heartbeat | %QW101 heartbeat |
 | RTU-300 Tank B, 172.16.3.53 | %IX102.0 LSL-301, .1 fill valve powered, .2 supply valve powered, .3 LSHH-301 healthy, .4 fill-start float LSL-302, .5 fill-stop float LSH-301, .6 to .7 spare | %QX102.0 XV-301 fill, .1 XV-302 supply | %IW120 RTU-300 heartbeat | %QW102 heartbeat |
 
-This table mirrors the final map in `water/plc/TAG_MAP.md` in the repo (controller thread). If the two ever differ, TAG_MAP.md wins.
+This table mirrors the final map in `water/plc/TAG_MAP.md` in the repo. If the two ever differ, TAG_MAP.md wins.
 
 The PLC writes each RTU's watchdog register (%QW100 to %QW102) every scan. When it stops changing, the RTU firmware turns its outputs off: pump off after 2 s at RTU-100, fill valve shut after 5 s at the tank sites. Outputs stay off until the PLC writes again. The PLC raises a communications alarm when an RTU heartbeat (%IW101, %IW110, %IW120) stops. The IP addresses follow the network proposal, with the OpenPLC Pi at 172.16.3.50.
 
@@ -163,7 +163,7 @@ Three drawings, regenerated 6 Dec 2026 after the damage review. The SVG and PNG 
 - The FD output is taken from the fill valve's supply node through D-FD, a 1N4007 (it carries the K-FD coil current). It is high only while that valve actually has power.
 - The service lights come on only while the tower is above its emergency floor and the supply valve has power. This is the hardware truth source the "screen lies" scenario relies on.
 - Level is sensed by floats only. LSH-x01 (fill stop, 100 mm) goes to GPIO17 as a dry contact. LSL-x02 (fill start, 45 mm) switches 12V to the low-level lamp.
-- **Low-level lamp for the "screen lies" scenario (rung 7, Greg's pick on 5 Dec).** LSL-x02 is mounted to close when the water is below 45 mm. It feeds a 12V low-level lamp (XL-203, XL-303) straight from Fc, with no relay or RTU in the path. A bare LED takes a 1k resistor; a 12V panel pilot lamp needs none. The RTU reads the same node through a 33k/10k divider on GPIO16 (2.8V at 12V, 3.1V at 13.2V), with a 3.6V zener to 0V. Float load is about 15 mA plus 0.3 mA for the divider, far under the float's 0.5A rating.
+- **Low-level lamp for the "screen lies" scenario (rung 7, chosen 5 Dec).** LSL-x02 is mounted to close when the water is below 45 mm. It feeds a 12V low-level lamp (XL-203, XL-303) straight from Fc, with no relay or RTU in the path. A bare LED takes a 1k resistor; a 12V panel pilot lamp needs none. The RTU reads the same node through a 33k/10k divider on GPIO16 (2.8V at 12V, 3.1V at 13.2V), with a 3.6V zener to 0V. Float load is about 15 mA plus 0.3 mA for the divider, far under the float's 0.5A rating.
 - **Float cable path (v0.5 jar towers).** All four floats screw down through the jar lid, so their leads leave through the top of the tower under the lift-off roof as one 8-core 24 AWG cable (W-L, about 1 m), down a printed channel in one leg to a grommeted, silicone-sealed hole and on to the RTU box. Leave about 10 cm of slack under the roof.
 
 ### Interconnect plan and cable schedule
@@ -180,7 +180,7 @@ Feed cables W-A and W-B are 4-core 18 AWG: red +12V, black 0V, white HAND, green
 
 ## Parts list
 
-This is the budget build. It comes to about **$328 if the legacy Water Pi (172.16.3.50 in the old docs) can be reused**, or about **$388 with a new Raspberry Pi 4 1GB kit**. The RTUs are on Wi-Fi (Greg, 6 Dec), so the W5500 modules are not bought; wired Ethernet would add $15. Greg is not sure the legacy Water Pi exists, so plan on the new-Pi figure. No ASA filament is on hand (Greg, 6 Dec), so a 1 kg spool is now in the list (item 28) and every printed part is ASA. Prices marked "sourced" come from a vendor page checked on 5 Dec 2026. The rest are guesses from typical listings. Pi prices rose several times in 2025 and 2026, so the Pi line is the least certain. Nothing has been bought.
+This is the budget build. It comes to about **$328 if the legacy Water Pi (172.16.3.50 in the old docs) can be reused**, or about **$388 with a new Raspberry Pi 4 1GB kit**. The RTUs are on Wi-Fi (decided 6 Dec), so the W5500 modules are not bought; wired Ethernet would add $15. The legacy Water Pi is not confirmed to exist, so plan on the new-Pi figure. No ASA filament is on hand, so a 1 kg spool is now in the list (item 28) and every printed part is ASA. Prices marked "sourced" come from a vendor page checked on 5 Dec 2026. The rest are guesses from typical listings. Pi prices rose several times in 2025 and 2026, so the Pi line is the least certain. Nothing has been bought.
 
 | # | Item | Qty | Est. cost | Price basis | Notes |
 |---|---|---|---|---|---|
@@ -211,7 +211,7 @@ This is the budget build. It comes to about **$328 if the legacy Water Pi (172.1
 | 25 | Lever microswitch ZS-001, closed while the board is down | 1 | $3 | guess | In the K1 chain |
 | 26 | W5500 Ethernet module (optional) | 3 | $15 | guess | Only if the RTUs are wired |
 | 27 | OpenPLC host | 1 | $0 or about $60 | guess | Reuse the legacy Water Pi, or a Pi 4 1GB with PSU and microSD |
-| 28 | ASA filament, 1.75 mm, 1 kg | 1 | $22 | guess | None on hand (Greg, 6 Dec). Prints the towers, stands, bridge, valve-house covers and RTU boxes; ASA holds up to coil heat where PLA and PETG are marginal. Print with an enclosure and ventilation. |
+| 28 | ASA filament, 1.75 mm, 1 kg | 1 | $22 | guess | None on hand. Prints the towers, stands, bridge, valve-house covers and RTU boxes; ASA holds up to coil heat where PLA and PETG are marginal. Print with an enclosure and ventilation. |
 
 | Build | Total |
 |---|---|
@@ -223,7 +223,7 @@ Cuts considered and not taken: one ESP32 instead of three saves about $16 but re
 
 ### Amazon picks
 
-These are candidate Amazon listings for each line above, found by search on 5 Dec 2026. Amazon blocks automated page reads, so I could not confirm price, stock or the spec sheet on any of them. The costs in the table above are still estimates. Check the "before buying" column on each listing. Nothing has been bought.
+These are candidate Amazon listings for each line above, found by search on 5 Dec 2026. Amazon blocks automated page reads, so price, stock and the spec sheet are unconfirmed on every listing. The costs in the table above are still estimates. Check the "before buying" column on each listing. Nothing has been bought.
 
 | # | Part | Amazon listing | Check before buying |
 |---|---|---|---|
@@ -257,31 +257,28 @@ Not linked: diodes, BZX55C3V6 zeners and resistors (any assortment kit), 2-core 
 - **Flyback diodes** on the pump, all four valves and all six relay coils.
 - **Valve coil heat.** The two supply valves stay energized for the whole demo. Buy valves whose listing states 100 % duty and the coil wattage. Each valve house is an open-bottom ASA cover with large side vents, with the valves on 5 mm standoffs so no print touches a coil. PLA softens around 55 to 60 °C, so never use it here. At the first wet test, measure the coil and the cover after 30 minutes and stop if the print passes about 60 °C.
 - **Fail-safe defaults.** All valves are normally closed, relay boards are HIGH-trigger, and K1, K-FD, K-201 and K-301 are normally open. Loss of power, a crashed RTU, a stale PLC watchdog or a cut wire leaves the pump off and the fill valves shut.
-- **Leaks and trips.** A wet drip tray drops K1 in hardware. The PLC also trips the pump on a fill timeout (no float change within 120 s while filling), on delivered water not reaching the tower (1.5 times the fill band, net of demand) and on the reservoir low float. Every pump trip and a K1 drop stay latched until RESET on the HMI or HOA to OFF, so the pump never restarts on its own. The LSHH relays K-201 and K-301 stay self-resetting: Greg ruled out a latch that needs the board lifted to reset (6 Dec), and the PLC already latches the pump trip.
+- **Leaks and trips.** A wet drip tray drops K1 in hardware. The PLC also trips the pump on a fill timeout (no float change within 120 s while filling), on delivered water not reaching the tower (1.5 times the fill band, net of demand) and on the reservoir low float. Every pump trip and a K1 drop stay latched until RESET on the HMI or HOA to OFF, so the pump never restarts on its own. The LSHH relays K-201 and K-301 stay self-resetting: a latch that needs the board lifted to reset is ruled out (6 Dec), and the PLC already latches the pump trip.
 - **Water under the board.** No RTU box or cable sits under the return sleeve or within 20 cm of a penetration. Drip shields under each penetration drain into the sleeve. Before lifting the board, set Hand-Off-Auto to OFF, wait for SAFE TO LIFT on the HMI, and drain the towers and trays. The board-down switch stops the pump anyway.
 - **Test the interlocks before every demo.** Hold HAND and lift the LSLL-100 float out of the water: the pump must stop. Press the E-stop: the pump must stop, and must stay off after release until RESET or HOA to OFF. Lift each drip-tray float: the pump must stop. With a fill valve open, lift that tower's LSHH float: the valve must close. Release HAND: the switch must spring back to OFF and the pump stop.
-- **Demo network.** Modbus TCP has no authentication. Keep the RTUs and controller on the isolated demo network, never on venue Wi-Fi. The RTUs use Wi-Fi (Greg, 6 Dec): give them their own WPA2 access point on the water VLAN, and plug that access point into a mirrored switch port so Zeek still sees every PLC-to-RTU poll.
+- **Demo network.** Modbus TCP has no authentication. Keep the RTUs and controller on the isolated demo network, never on venue Wi-Fi. The RTUs use Wi-Fi: give them their own WPA2 access point on the water VLAN, and plug that access point into a mirrored switch port so Zeek still sees every PLC-to-RTU poll.
 
 ## Guesses and open questions
 
 Guesses in this version:
 
-- Prices without a link are typical-listing guesses, not quotes. The only valve I found that meets the zero-pressure need is out of stock.
+- Prices without a link are typical-listing guesses, not quotes. The only valve found that meets the zero-pressure need is out of stock.
 - The pump's current draw is unknown until a model is chosen. Buy one valve and the pump first and bench-test the flow (review item M1).
 - Cable run lengths come from the scan and assume the board is open underneath.
 - The LSHH relays (K-201, K-301) are needed because the float's 0.5A rating is below the valve's 1.1A.
 
-Questions for Greg:
+Open items:
 
-- [ ] Which edge of the board faces the audience?
-  Greg (6 Dec): "The side where the tablet is mounted would on the audience's right." Still open: which edge is the tablet on?
-- [x] Is there 30 x 40 cm free on the table beside the back-left corner for the reservoir, plus room for a separate shelf beside it for the pump station box?
-  Greg (6 Dec): Yes.
-- [x] Should the RTUs connect by Wi-Fi, or by wired Ethernet ($15 more) so the legacy VLAN 30 switch ports and the monitoring mirror port see their traffic?
-  Greg (6 Dec): WiFi is fine.
-- [x] Should the high-high trips latch until someone presses a reset button, like a real safety system? Pump trips now latch in the PLC; the LSHH relays still reset by themselves when the level drops.
-  Greg (6 Dec): Not if it requires lifting the board to reset.
-- [ ] Is the legacy Water Pi (172.16.3.50) still around and working? Reusing it as the OpenPLC host saves about $60.
-  Greg (6 Dec): Not sure.
-- [x] Is ASA filament on hand for the valve-house covers, and PETG or ASA for the towers and RTU boxes?
-  Greg (6 Dec): No, it will need to be purchased.
+- [ ] Which board edge faces the audience. The side where the tablet is mounted is on the audience's right; the edge the tablet is mounted on is not yet known.
+- [ ] Whether the legacy Water Pi (172.16.3.50) still exists and works. Reusing it as the OpenPLC host saves about $60; until it is confirmed, plan on a new Pi.
+
+Settled on 6 Dec:
+
+- The table beside the back-left corner has 30 x 40 cm free for the reservoir, plus room for a separate shelf beside it for the pump station box.
+- The RTUs connect by Wi-Fi, not wired Ethernet.
+- The LSHH relays reset by themselves when the level drops. A latch that needs the board lifted to reset is ruled out; pump trips latch in the PLC.
+- ASA filament is not on hand and is to be purchased.

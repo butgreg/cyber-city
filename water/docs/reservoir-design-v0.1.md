@@ -165,7 +165,7 @@ priority; new unit tests), `process_sim.py` (three volumes, flow split, overflow
 and `panel.py` (per-sector demand and faults). The existing single-tank behaviour and the five
 scenarios carry over.
 
-## Decisions needed
+## Open items
 
 1. One pump with two fill valves (recommended), or a pump per tank?
 2. What are the two sectors? For example, Sector A Residential and Sector B Hospital/critical, which

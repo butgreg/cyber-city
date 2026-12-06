@@ -15,7 +15,7 @@ The city scan and the original concept are in [`../city/`](../city/).
 
 ## Design documents (living docs)
 
-These are Claude Docs owned by Greg. Ask him for access if a link doesn't open for you.
+These are Claude Docs. Request access from the repository owner if a link does not open.
 
 - Water System v0.5: Main Reservoir and Sector Tanks: https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s
   (Markdown snapshot: `docs/water-system-v0.5.md`, placement image: `docs/water-system-v0.3-placement.png`)

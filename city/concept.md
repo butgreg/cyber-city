@@ -1,10 +1,12 @@
-Design choices behind the list
+# Cyber City concept
 
-- Two Pis: one is the "water plant" PLC and one is the "substation" PLC, on separate addresses. Each runs OpenPLC or a small Python Modbus server. Two hosts give you something to segment and monitor, and you can describe each as its own facility.
-- Presenter's laptop: it acts as the HMI and the monitoring station (the IT side), so you don't need to buy a PC. A mirror port on the switch feeds your monitoring VM.
+## Design choices behind the list
+
+- Two Pis: one is the "water plant" PLC and one is the "substation" PLC, on separate addresses. Each runs OpenPLC or a small Python Modbus server. Two hosts give the network something to segment and monitor, and each can be presented as its own facility.
+- Presenter's laptop: it acts as the HMI and the monitoring station (the IT side), so no extra PC is needed. A mirror port on the switch feeds the monitoring VM.
 - Low voltage only: 12V for the pump, valve and lights, and 5V for logic. Mains power only touches the wall adapters.
 
-Parts list
+## Parts list
 
 ┌───────────────────────────────────────────────────────────────────────────────────────────────────────┬─────┬────────────┐
 │                                                 Item                                                  │ Qty │ Est. cost  │
@@ -56,24 +58,26 @@ Parts list
 │ Total                                                                                                 │     │ about $376 │
 └───────────────────────────────────────────────────────────────────────────────────────────────────────┴─────┴────────────┘
 
-That leaves roughly $25 of cushion. If it runs over, make the second Pi an ESP32 (about $8) and use the travel router instead of a managed switch. That saves about $50 but drops the mirror port for monitoring. I'd keep the switch.
+That leaves roughly $25 of cushion. If it runs over, make the second Pi an ESP32 (about $8) and use the travel router instead of a managed switch. That saves about $50 but drops the mirror port for monitoring, so the switch stays in the plan.
 
-Things to check before ordering
+## Things to check before ordering
 
-- Old kit: do you still have the buildings, track, pfSense box, Ubiquiti switch or Windows machine from the old design? Reusing them could free $60-$100 for a 7" touchscreen HMI or a rail control board.
-- Laptop capacity: if monitoring runs on your laptop, 16GB of RAM or more helps for Security Onion or an ELK VM. If the laptop is smaller, I'd suggest a lighter Zeek plus Suricata setup. A used mini PC for around $100 is a later upgrade.
+- Old kit: check whether the buildings, track, pfSense box, Ubiquiti switch and Windows machine from the old design are still available. Reusing them could free $60-$100 for a 7" touchscreen HMI or a rail control board.
+- Laptop capacity: if monitoring runs on the presenter laptop, 16GB of RAM or more helps for Security Onion or an ELK VM. On a smaller laptop, use a lighter Zeek plus Suricata setup. A used mini PC for around $100 is a later upgrade.
 - Pi 5 versus Pi 4: a Pi 4 2GB is plenty for this and usually cheaper. Check stock and price before choosing.
 - Safety: use a GFCI power strip, and mount the electronics above or away from the water trays.
 
-When you're ready, I can write the wiring plan and the code for the water and substation simulators and the HMI screen. Do you want the PLC logic in OpenPLC ladder or in Python? Python is easier to modify with an AI assistant, and OpenPLC looks closer to real equipment.
+Next steps: the wiring plan, the code for the water and substation simulators, and the HMI screen. PLC logic options are OpenPLC or Python: Python is easier to modify, and OpenPLC looks closer to real equipment. (Decided later: OpenPLC.)
 
-I’d turn this into a miniature town where a cyber incident has a visible consequence—and visitors can watch the recovery. With your under-$300 budget, no spare equipment, and guided presentation format, I’d start with a working water station and a simulated electrical substation.
+## Concept
 
-Your photo has room for both beside the buildings, and the railroad gives you a natural expansion path.
+The model is a miniature town where a cyber incident has a visible consequence and visitors can watch the recovery. With an under-$300 budget, no spare equipment, and a guided presentation format, the first builds are a working water station and a simulated electrical substation.
+
+The layout has room for both beside the buildings, and the railroad gives a natural expansion path.
 
 These are the strongest examples:
 
-| Demonstration | What you build | What the audience sees during an incident | Discussion it supports |
+| Demonstration | What gets built | What the audience sees during an incident | Discussion it supports |
 |---|---|---|---|
 | Water storage and distribution | Clear tank, reservoir, small pump, tubing, level sensors, and local Auto/Off/Manual switch | An unauthorized command stops the pump, or the screen reports “normal” while the actual level falls | Remote access, unauthorized control, misleading telemetry, independent alarms |
 | Electrical substation | Model transformer enclosure, LEDs representing feeders, and low-voltage switching for building lights | One neighborhood loses power; the water pump also stops because it depends on that feeder | IT-to-OT access paths, command authorization, dependencies, restoration priorities |
@@ -98,9 +102,9 @@ Normal operation would be:
 
 A small peristaltic pump is one practical option: the liquid stays inside its tubing. For a current price reference, Adafruit lists a 12 V peristaltic pump at $24.95. Its flow rate and lift would determine the tank size.
 
-For your set, I’d place the tank and reservoir on a removable tray in the open area left of the buildings. Put the simulated substation behind the town and add LEDs inside several buildings. Keep the electronics above the tray, with only low-voltage DC wiring on the model.
+On this set, the tank and reservoir go on a removable tray in the open area left of the buildings. Put the simulated substation behind the town and add LEDs inside several buildings. Keep the electronics above the tray, with only low-voltage DC wiring on the model.
 
-You can write the PLC imitation yourself. Give it real control behavior: inputs, outputs, operating modes, timers, interlocks, and defined behavior when communications disappear.
+The PLC imitation can be written in-house. It needs real control behavior: inputs, outputs, operating modes, timers, interlocks, and defined behavior when communications disappear.
 
 A practical software arrangement is:
 
@@ -108,15 +112,15 @@ Operator screen ↔ Software controller ↔ USB-connected ESP32
                                               ↕
                                   Sensors, pump driver, lights
 
-The operator screen and controller should run separately so you can demonstrate that losing the screen does not automatically stop local control.
+The operator screen and controller should run separately to demonstrate that losing the screen does not automatically stop local control.
 
 For software:
 
 - Python can implement the controller and presentation scenarios.
-- PyModbus can give the controller a Modbus interface, allowing you to demonstrate industrial communications and inspect traffic. Its project includes a Modbus simulator.
-- OpenPLC is an alternative when you want recognizable ladder logic or Structured Text. Its runtime executes PLC programs on ordinary computing hardware.
+- PyModbus can give the controller a Modbus interface, to demonstrate industrial communications and inspect traffic. Its project includes a Modbus simulator.
+- OpenPLC is an alternative that gives recognizable ladder logic or Structured Text. Its runtime executes PLC programs on ordinary computing hardware.
 
-I’d use Python initially and keep the physical inputs and outputs simple. A MOSFET or appropriately rated relay driver would switch the pump; the microcontroller pin would only provide the control signal.
+The initial plan was Python, with simple physical inputs and outputs (since replaced by OpenPLC). A MOSFET or appropriately rated relay driver would switch the pump; the microcontroller pin would only provide the control signal.
 
 A starting budget could look like this. These are planning allowances, not a verified shopping cart:
 
@@ -131,7 +135,7 @@ A starting budget could look like this. These are planning allowances, not a ver
 | Shipping, tax, and contingency | $40 |
 | Target total | $295 |
 
-That budget depends heavily on finding a suitable used laptop. I’d defer train motor control, flow meters, and extra pumps until the first demonstration works reliably.
+That budget depends heavily on finding a suitable used laptop. Defer train motor control, flow meters, and extra pumps until the first demonstration works reliably.
 
 For a guided presentation, build a presenter console with repeatable scenarios:
 

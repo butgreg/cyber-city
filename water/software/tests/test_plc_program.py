@@ -277,7 +277,7 @@ class TestCommsAndModes(unittest.TestCase):
 
 class TestIntegrity(unittest.TestCase):
     def test_vendor_test_freezes_the_screen_not_the_control(self):
-        # Greg's scenario 3 pick: the HMI band freezes and the LOW alarm is masked on the HMI,
+        # Scenario 3 design: the HMI band freezes and the LOW alarm is masked on the HMI,
         # but control carries on and the beacon still tells the truth
         r = Rig()
         r.cmd(Cmd.FILL_ENABLE_B, 0)
