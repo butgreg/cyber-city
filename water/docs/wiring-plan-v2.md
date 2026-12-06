@@ -1,4 +1,4 @@
-<!-- Markdown copy of the living doc https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT (revision 145) as of 2026-12-06. The doc is the source of truth. Drawings are in drawings/. -->
+<!-- Markdown copy of the living doc https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT (revision 341) as of 2026-12-06. The doc is the source of truth. Drawings are in drawings/. -->
 
 # Water Station Wiring Plan and Parts List (v2, three tanks)
 
@@ -6,7 +6,7 @@ Dec 5, 2026 · @Gregory
 
 ## Summary and key decisions
 
-This is the wiring plan for [Water System v0.5](https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s): one main reservoir on the table and two jar water towers inside the railroad loop, one for each half of the city. Three ESP32 remote telemetry units (RTUs) do all the field wiring: RTU-100 at the pump station and RTU-200 and RTU-300 under the board near the two towers. A Raspberry Pi runs the OpenPLC Runtime as the controller and polls the RTUs over Modbus TCP. The presenter laptop runs the HMI. Neither wires to anything but the network. Hardware interlocks act with no software in the path: the K1 chain (E-stop, board-down switch, reservoir low-low float and three drip-tray leak floats) cuts the pump, the K-FD relay stops the pump unless a fill valve has power, and each tower's high-high float cuts its own fill valve. The budget build comes to about **$306 if the legacy Water Pi can be reused, or about $366 with a new Pi**. Nothing has been bought. Hydraulics, setpoints and control logic live in Water System v0.5. This doc covers the wiring, pins, parts and electrical safety. Ladder schematics, a plan-view interconnect drawing and a cable schedule are in the Schematics and cable plan section.
+This is the wiring plan for [Water System v0.5](https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s): one main reservoir on the table and two jar water towers inside the railroad loop, one for each half of the city. Three ESP32 remote telemetry units (RTUs) do all the field wiring: RTU-100 at the pump station and RTU-200 and RTU-300 under the board near the two towers. A Raspberry Pi runs the OpenPLC Runtime as the controller and polls the RTUs over Modbus TCP. The presenter laptop runs the HMI. Neither wires to anything but the network. Hardware interlocks act with no software in the path: the K1 chain (E-stop, board-down switch, reservoir low-low float and three drip-tray leak floats) cuts the pump, the K-FD relay stops the pump unless a fill valve has power, and each tower's high-high float cuts its own fill valve. The budget build comes to about **$328 if the legacy Water Pi can be reused, or about $388 with a new Pi**. Nothing has been bought. Hydraulics, setpoints and control logic live in Water System v0.5. This doc covers the wiring, pins, parts and electrical safety. Ladder schematics, a plan-view interconnect drawing and a cable schedule are in the Schematics and cable plan section.
 
 Decisions in this version (each one can change):
 
@@ -180,7 +180,7 @@ Feed cables W-A and W-B are 4-core 18 AWG: red +12V, black 0V, white HAND, green
 
 ## Parts list
 
-This is the budget build. It comes to about **$306 if the legacy Water Pi (172.16.3.50 in the old docs) can be reused**, or about **$366 with a new Raspberry Pi 4 1GB kit**. The RTUs are on Wi-Fi; wired Ethernet adds $15. Prices marked "sourced" come from a vendor page checked on 5 Dec 2026. The rest are guesses from typical listings. Pi prices rose several times in 2025 and 2026, so the Pi line is the least certain. Nothing has been bought.
+This is the budget build. It comes to about **$328 if the legacy Water Pi (172.16.3.50 in the old docs) can be reused**, or about **$388 with a new Raspberry Pi 4 1GB kit**. The RTUs are on Wi-Fi (Greg, 6 Dec), so the W5500 modules are not bought; wired Ethernet would add $15. Greg is not sure the legacy Water Pi exists, so plan on the new-Pi figure. No ASA filament is on hand (Greg, 6 Dec), so a 1 kg spool is now in the list (item 28) and every printed part is ASA. Prices marked "sourced" come from a vendor page checked on 5 Dec 2026. The rest are guesses from typical listings. Pi prices rose several times in 2025 and 2026, so the Pi line is the least certain. Nothing has been bought.
 
 | # | Item | Qty | Est. cost | Price basis | Notes |
 |---|---|---|---|---|---|
@@ -197,7 +197,7 @@ This is the budget build. It comes to about **$306 if the legacy Water Pi (172.1
 | 11 | Reservoir tub, about 40 x 30 x 10 cm, with lid | 1 | $10 | guess |  |
 | 12 | Wide-mouth screw-lid clear jars, about 95 mm ID | 2 | $10 | guess | Wet vessel inside each printed tower |
 | 13 | Tubing and fittings | 1 lot | $22 | guess | Includes the 3/8 in overflow bulkheads |
-| 14 | Towers, stands, pipe bridge, valve-house covers, RTU boxes |  | $0 | guess | 3D printed; valve-house covers in ASA |
+| 14 | Towers, stands, pipe bridge, valve-house covers, RTU boxes |  | $0 | guess | 3D printed in ASA from item 28 |
 | 15 | Drip trays (small food containers) | 3 | $6 | guess | Under each valve house and under the sleeve exit |
 | 16 | 12V 10A power supply | 1 | $20 | guess | Worst case about 7.4A |
 | 17 | Inline blade fuse holders and fuses | 12 | $10 | guess | F1 to F6, plus Fa, Fb and Fc at each tower |
@@ -211,12 +211,13 @@ This is the budget build. It comes to about **$306 if the legacy Water Pi (172.1
 | 25 | Lever microswitch ZS-001, closed while the board is down | 1 | $3 | guess | In the K1 chain |
 | 26 | W5500 Ethernet module (optional) | 3 | $15 | guess | Only if the RTUs are wired |
 | 27 | OpenPLC host | 1 | $0 or about $60 | guess | Reuse the legacy Water Pi, or a Pi 4 1GB with PSU and microSD |
+| 28 | ASA filament, 1.75 mm, 1 kg | 1 | $22 | guess | None on hand (Greg, 6 Dec). Prints the towers, stands, bridge, valve-house covers and RTU boxes; ASA holds up to coil heat where PLA and PETG are marginal. Print with an enclosure and ventilation. |
 
 | Build | Total |
 |---|---|
-| Items 1 to 25, legacy Water Pi reused, RTUs on Wi-Fi | about $306 |
-| Same with a new Pi 4 1GB kit | about $366 |
-| Plus wired Ethernet (item 26) | about $381 |
+| Items 1 to 25 and 28, legacy Water Pi reused, RTUs on Wi-Fi | about $328 |
+| Same with a new Pi 4 1GB kit | about $388 |
+| Plus wired Ethernet (item 26, not planned) | about $403 |
 
 Cuts considered and not taken: one ESP32 instead of three saves about $16 but removes the three field devices the attack scenarios use. Manual supply valves save $22 but lose the "isolate a sector" scenario. Running OpenPLC on the HMI laptop saves the Pi but breaks the loss-of-supervision demo, because killing the HMI would also kill the controller.
 
@@ -245,7 +246,7 @@ These are candidate Amazon listings for each line above, found by search on 5 De
 | 23 | Panel lamps | [Alpinetech L22 22 mm 12V DC LED pilot light, 2-pack](https://www.amazon.com/Alpinetech-Pilot-Panel-Indicator-Light/dp/B00HU06PIY) | 12V DC version; two packs for XA-100, XL-203 and XL-303 |
 | 25 | ZS-001 board-down switch | [HiLetgo KW12-3 roller lever microswitch 10-pack](https://www.amazon.com/HiLetgo-KW12-3-Roller-Switch-Normally/dp/B07X142VGC) | Spares for the leak and lid switches |
 
-Not linked: diodes, BZX55C3V6 zeners and resistors (any assortment kit), 2-core 22 AWG and 8-core 24 AWG cable, LEDs, the tub, jars and drip trays (household items), the Pi, and the W5500 modules.
+Not linked: diodes, BZX55C3V6 zeners and resistors (any assortment kit), 2-core 22 AWG and 8-core 24 AWG cable, LEDs, the tub, jars and drip trays (household items), the Pi, the ASA filament, and the W5500 modules (not planned).
 
 ## Safety notes
 
@@ -256,10 +257,10 @@ Not linked: diodes, BZX55C3V6 zeners and resistors (any assortment kit), 2-core 
 - **Flyback diodes** on the pump, all four valves and all six relay coils.
 - **Valve coil heat.** The two supply valves stay energized for the whole demo. Buy valves whose listing states 100 % duty and the coil wattage. Each valve house is an open-bottom ASA cover with large side vents, with the valves on 5 mm standoffs so no print touches a coil. PLA softens around 55 to 60 °C, so never use it here. At the first wet test, measure the coil and the cover after 30 minutes and stop if the print passes about 60 °C.
 - **Fail-safe defaults.** All valves are normally closed, relay boards are HIGH-trigger, and K1, K-FD, K-201 and K-301 are normally open. Loss of power, a crashed RTU, a stale PLC watchdog or a cut wire leaves the pump off and the fill valves shut.
-- **Leaks and trips.** A wet drip tray drops K1 in hardware. The PLC also trips the pump on a fill timeout (no float change within 120 s while filling), on delivered water not reaching the tower (1.5 times the fill band, net of demand) and on the reservoir low float. Every pump trip and a K1 drop stay latched until RESET on the HMI or HOA to OFF, so the pump never restarts on its own.
+- **Leaks and trips.** A wet drip tray drops K1 in hardware. The PLC also trips the pump on a fill timeout (no float change within 120 s while filling), on delivered water not reaching the tower (1.5 times the fill band, net of demand) and on the reservoir low float. Every pump trip and a K1 drop stay latched until RESET on the HMI or HOA to OFF, so the pump never restarts on its own. The LSHH relays K-201 and K-301 stay self-resetting: Greg ruled out a latch that needs the board lifted to reset (6 Dec), and the PLC already latches the pump trip.
 - **Water under the board.** No RTU box or cable sits under the return sleeve or within 20 cm of a penetration. Drip shields under each penetration drain into the sleeve. Before lifting the board, set Hand-Off-Auto to OFF, wait for SAFE TO LIFT on the HMI, and drain the towers and trays. The board-down switch stops the pump anyway.
 - **Test the interlocks before every demo.** Hold HAND and lift the LSLL-100 float out of the water: the pump must stop. Press the E-stop: the pump must stop, and must stay off after release until RESET or HOA to OFF. Lift each drip-tray float: the pump must stop. With a fill valve open, lift that tower's LSHH float: the valve must close. Release HAND: the switch must spring back to OFF and the pump stop.
-- **Demo network.** Modbus TCP has no authentication. Keep the RTUs and controller on the isolated demo network, never on venue Wi-Fi. If the RTUs use Wi-Fi, give them their own access point on the water VLAN.
+- **Demo network.** Modbus TCP has no authentication. Keep the RTUs and controller on the isolated demo network, never on venue Wi-Fi. The RTUs use Wi-Fi (Greg, 6 Dec): give them their own WPA2 access point on the water VLAN, and plug that access point into a mirrored switch port so Zeek still sees every PLC-to-RTU poll.
 
 ## Guesses and open questions
 
@@ -273,8 +274,14 @@ Guesses in this version:
 Questions for Greg:
 
 - [ ] Which edge of the board faces the audience?
-- [ ] Is there 30 x 40 cm free on the table beside the back-left corner for the reservoir, plus room for a separate shelf beside it for the pump station box?
-- [ ] Should the RTUs connect by Wi-Fi, or by wired Ethernet ($15 more) so the legacy VLAN 30 switch ports and the monitoring mirror port see their traffic?
-- [ ] Should the high-high trips latch until someone presses a reset button, like a real safety system? Pump trips now latch in the PLC; the LSHH relays still reset by themselves when the level drops.
+  Greg (6 Dec): "The side where the tablet is mounted would on the audience's right." Still open: which edge is the tablet on?
+- [x] Is there 30 x 40 cm free on the table beside the back-left corner for the reservoir, plus room for a separate shelf beside it for the pump station box?
+  Greg (6 Dec): Yes.
+- [x] Should the RTUs connect by Wi-Fi, or by wired Ethernet ($15 more) so the legacy VLAN 30 switch ports and the monitoring mirror port see their traffic?
+  Greg (6 Dec): WiFi is fine.
+- [x] Should the high-high trips latch until someone presses a reset button, like a real safety system? Pump trips now latch in the PLC; the LSHH relays still reset by themselves when the level drops.
+  Greg (6 Dec): Not if it requires lifting the board to reset.
 - [ ] Is the legacy Water Pi (172.16.3.50) still around and working? Reusing it as the OpenPLC host saves about $60.
-- [ ] Is ASA filament on hand for the valve-house covers, and PETG or ASA for the towers and RTU boxes?
+  Greg (6 Dec): Not sure.
+- [x] Is ASA filament on hand for the valve-house covers, and PETG or ASA for the towers and RTU boxes?
+  Greg (6 Dec): No, it will need to be purchased.

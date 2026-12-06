@@ -1,4 +1,4 @@
-<!-- Markdown copy of the living doc https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s (revision 53) as of 2026-12-06. The doc is the source of truth. -->
+<!-- Markdown copy of the living doc https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s (revision 61) as of 2026-12-06. The doc is the source of truth. -->
 
 # Water System v0.5: Main Reservoir and Sector Tanks
 
@@ -15,7 +15,7 @@ Greg asked whether the towers could be built around a plastic water bottle. He t
 - **Float layout.** Before drilling, print a 1:1 lid template and check at least 5 mm clearance around each float's full travel, the standpipe and the inlet. Stiffen the float stems with threaded rod in printed sleeves. Meter each float's sense (closed when wet or dry, as drawn) before fitting it: an upside-down LSLL would run the pump only when dry.
 - **Bottom fittings:** the jar's flat bottom takes two bulkheads with gaskets, about 55 mm apart: a 1/4 in for the outlet, flush with the floor, and a 3/8 in (8 to 10 mm bore) for the overflow standpipe, which rises to 125 mm. Drill with a step drill at low speed and clamp each bulkhead between printed flat backing rings inside and out. Both drop straight through the floor plate into the board. The overflow runs on its own 1/2 in OD tube with continuous fall to the reservoir.
 - **Float heights** (mm above the jar's inner floor): LSHH-x01 hard trip 115, LSH-x01 fill stop 100, LSL-x02 fill start 45, LSL-x01 service lights and low-low 15, overflow standpipe top 125. Fill band 45 to 100 = about 390 mL. Fire reserve band 15 to 45. Inside area about 71 cm², so 7.1 mL per mm.
-- **Printed parts:** PETG shell ID 102 / OD 110 with a sight slot, a floor plate (5 mm) with two holes, four 12 x 12 mm legs 80 mm tall, X-braced and strapped. The cone roof is 125 mm across x 38 mm tall with a vent cap. It is held by a bayonet or two screws plus a short tether, because at 47 degrees a loose roof slides off, and it comes off only for service. The 8-core float cable leaves through a notch in the lid/roof seat with about 10 cm of slack, then runs down a 6 mm channel printed in the rear leg (away from the audience), through a sealed grommet in the plywood to the RTU box. The tower is about 281 mm overall above the board, with a 125 mm footprint. Tower centres are unchanged.
+- **Printed parts:** ASA (no filament on hand, to buy; Greg, 6 Dec) shell ID 102 / OD 110 with a sight slot, a floor plate (5 mm) with two holes, four 12 x 12 mm legs 80 mm tall, X-braced and strapped. The cone roof is 125 mm across x 38 mm tall with a vent cap. It is held by a bayonet or two screws plus a short tether, because at 47 degrees a loose roof slides off, and it comes off only for service. The 8-core float cable leaves through a notch in the lid/roof seat with about 10 cm of slack, then runs down a 6 mm channel printed in the rear leg (away from the audience), through a sealed grommet in the plywood to the RTU box. The tower is about 281 mm overall above the board, with a 125 mm footprint. Tower centres are unchanged.
 - **Flows:** set the HV-101 fixed throttle to about 0.8 L/min. The level then rises about 1.9 mm/s, so the gap between fill stop and hard trip (15 mm) is about 8 s, and a full fill takes about 30 s. Set HV-x03 for about 0.15 L/min demand, which drains the fill band in about 2.6 min. Confirm both on the bench with the real valve first (review item M1): its 1.5 mm orifice may choke the fill and the drain.
 - **Reservoir:** charge unchanged at 8.9 L. With both towers full, the reservoir now sits around 59 mm, which leaves more margin above LSL-100 (38) than v0.4 did.
 - **Cost:** jars are about $2-4 each, replacing the acrylic tube or liner and the sealed bottom it needed.
@@ -73,7 +73,7 @@ Placement image: `water/docs/water-system-v0.3-placement.png` in the repo (also 
 
 | Item | Where (scan coordinates) | Footprint | Height | Notes |
 |---|---|---|---|---|
-| T-100 main reservoir + P-101 pump | Table beside the back-left corner, X −47 to −17, Z 40 to 80 | 30 × 40 cm | 10 cm tub | **GUESS:** this table space is free |
+| T-100 main reservoir + P-101 pump | Table beside the back-left corner, X −47 to −17, Z 40 to 80 | 30 × 40 cm | 10 cm tub | Confirmed by Greg (6 Dec): this table space is free, plus a separate shelf beside the tub for the pump station |
 | RTU-100 + 12 V supply | Own shelf beside the reservoir, never over it | – | – | Pump station |
 | T-200 Tank A, Sector A (west half) | Infield west, X 6 to 21, Z 13 to 29, between the left curve and B1/B4 | 15 × 16 cm stand | Tank floor 8 cm above the board, top about 25 cm | Elevated tank |
 | T-300 Tank B, Sector B (east half) | Infield east, X 104 to 119, Z 13 to 29, between B2/B8 and the right curve | 15 × 16 cm stand | As Tank A | Elevated tank |
@@ -92,7 +92,7 @@ Placement image: `water/docs/water-system-v0.3-placement.png` in the repo (also 
 - Drill holes through the plywood with a 1-2 mm gap around the tube and seal them with silicone, so spills on the grass surface don't run down the tubes.
 - 19 mm plywood takes wood screws well, so screw the tower legs through it with washers underneath rather than into the grass layer alone.
 
-**Sightlines.** The tanks are about 25 cm tall against buildings of 4-13 cm, so they read as the town's water towers. They stand at the west and east ends of the infield, so they do not hide the main buildings from the front edge. **GUESS:** the audience faces the front edge.
+**Sightlines.** The tanks are about 25 cm tall against buildings of 4-13 cm, so they read as the town's water towers. They stand at the west and east ends of the infield, so they do not hide the main buildings from the front edge. **GUESS:** the audience faces the front edge. Greg (6 Dec): "The side where the tablet is mounted would be on the audience's right." Still open: which board edge the tablet is mounted on, which fixes the audience edge and where the low-level lamps and sight slots face.
 
 **Stability.** A full tank weighs about 1.9 kg at 8 cm above the board. Screw the stand to the board.
 
@@ -152,11 +152,11 @@ A closed top helps with the 47-degree board lift: splashes stay inside, and resi
 
 **3D-printed towers.** FDM prints are not reliably watertight: water weeps through gaps between layers and lines. So the recommended split is that the print does the look and the structure, and a clear off-the-shelf vessel holds the water.
 
-- **Printed parts:** legs and stand, the tower shell and the cone roof with its vent cap and service hatch. Print them in PETG rather than PLA, because PLA softens and creeps over months in damp conditions. Use 4 or more walls and 40 % or more infill on the legs. Leave a vertical sight window in the shell, or make the shell a frame, so the clear liner shows the level. Fasten the legs to the board with steel bolts or heat-set inserts, sized for the 47-degree lift. Print a cable and tube channel down one leg to the board hole.
+- **Printed parts:** legs and stand, the tower shell and the cone roof with its vent cap and service hatch. Print them in ASA (to buy, per Greg 6 Dec) rather than PLA, because PLA softens and creeps over months in damp conditions. Use 4 or more walls and 40 % or more infill on the legs. Leave a vertical sight window in the shell, or make the shell a frame, so the clear liner shows the level. Fasten the legs to the board with steel bolts or heat-set inserts, sized for the 47-degree lift. Print a cable and tube channel down one leg to the board hole.
 - **Wet vessel (liner):** a clear acrylic tube with a glued acrylic base, or a round clear food container, sitting inside the shell. A tube about 13 cm across matches the round option above. Recalculate the span from the tube's real inside diameter (1.58 L divided by the inside area).
 - **As few holes below the water line as possible:** only two bulkhead fittings through the flat base, one for the outlet and one for the overflow standpipe. Each gets a rubber gasket. Hang both floats vertically from the roof on a printed float tree or rod, so there are no side-wall holes. The inlet, float leads and sensor pass through the roof in cable glands.
 - **Roof mounts:** print a boss or sleeve for the A02YYUW sized to the actual sensor (measure it before printing), so its face sits 30 mm or more above the overflow lip. Add a boss for the float tree and one for the inlet.
-- **If the tank body itself is printed:** use PETG, 4 or more walls (about 2 mm), 100 % infill on the walls and base, and slightly more flow. Coat the inside with two coats of a clear epoxy rated for potable water, and leak-test it full for 24 hours on a towel before it goes on the board. Seal bulkheads against a flat printed face at least 3 mm thick, never into printed threads.
+- **If the tank body itself is printed:** use ASA, 4 or more walls (about 2 mm), 100 % infill on the walls and base, and slightly more flow. Coat the inside with two coats of a clear epoxy rated for potable water, and leak-test it full for 24 hours on a towel before it goes on the board. Seal bulkheads against a flat printed face at least 3 mm thick, never into printed threads.
 - **Print size:** a tower about 15 x 16 cm and 25 cm tall fits a common 220 x 220 x 250 mm printer bed. Print it in parts anyway (legs, shell and roof), so the liner can go in and the roof can come off.
 
 ### Main reservoir T-100
@@ -343,6 +343,6 @@ Ways to cut cost:
 1. **Under the board:** answered: it is open underneath and lifts at the front on a hinge. The front lifts about 76 cm (about 47 degrees). Still to measure: board thickness and the space below it.
 2. **Railroad scale:** answered: 1:67, so the bridge needs at least 11 cm above the railhead. Still to measure: the tallest car.
 3. **Sectors:** is the west/east split right (west: B1, B4, B7; east: B2, B3, B5, B6, B8), and which sector fills first?
-4. **Reservoir footprint:** is there room for 30 × 40 cm on the table at the back-left?
+4. **Reservoir footprint:** is there room for 30 × 40 cm on the table at the back-left? Answered by Greg (6 Dec): yes, and a separate shelf for the pump station.
 5. **Network:** legacy 172.16.3.0/24 or the 192.168.50.x draft?
 6. **Sector supply valves:** the same NC valves (recommended for budget and spares), or pricier normally open valves for realistic fail-open behaviour?

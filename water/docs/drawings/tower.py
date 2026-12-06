@@ -18,7 +18,7 @@ ax.add_patch(Rectangle((-R_SH,y0+PL),R_SH-R_JO,JH+2,fc='#ddd',ec='k')); ax.add_p
 ax.add_patch(Rectangle((-R_JO,y0+PL),2*R_JO,JH+2,fc='none',ec='steelblue',lw=1.5))
 lvl=100; ax.add_patch(Rectangle((-R_IN,y1),2*R_IN,lvl,fc='#cfe6f7',ec='none'))
 yl=y1+JH; ax.add_patch(Rectangle((-R_JO-2,yl),2*R_JO+4,LID,fc='#4a90d9',ec='k')); ax.text(-R_JO-6,yl+LID/2,'screw lid',fontsize=6.8,ha='right',va='center')
-ax.text(R_SH+30,y1+JH+14,'PETG shell ID 102, OD 110, sight slot',fontsize=6.6)
+ax.text(R_SH+30,y1+JH+14,'ASA shell ID 102, OD 110, sight slot',fontsize=6.6)
 ax.text(-R_IN+3,y1+62,'clear jar\n95 ID x 140',fontsize=6.8)
 sp=[('overflow standpipe top',125),('LSHH-x01 hard trip',115),('LSH-x01 fill stop',100),('LSL-x02 fill start',45),('LSL-x01 service lights',15)]
 for t,h in sp:
