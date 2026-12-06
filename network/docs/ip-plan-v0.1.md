@@ -67,6 +67,7 @@ EdgeRouter X**. That covers the router and switch, so the concept's travel route
 | EdgeRouter X #1 | OT gateway `172.16.3.1` and firewall, VLAN 30, vendor rule | EdgeOS does VLANs and firewall rules. Its uplink port goes to the vendor side |
 | EdgeRouter X #2 | "Vendor site" router for `10.99.0.0/24`, in front of the vendor host | Makes scenarios 2 and 3 a real remote connection crossing a router, not a laptop on the same wire. A spare if not needed |
 | Ubiquiti switch | Access switch for VLAN 30, mirror port to the monitoring sensor | **Model still to confirm**: port count, port mirroring and 802.1Q trunks |
+| Wi-Fi access point | WPA2 network for the three RTUs, bridged onto VLAN 30 | Already part of Cyber City; model to confirm from the equipment inventory |
 
 - Port count with the hypervisor: EdgeRouter X #1, EdgeRouter X #2, the OpenPLC Pi, the Proxmox
   trunk and the mirror port take 5, the RTUs' Wi-Fi access point takes 1 and the kiosk panel takes 1 if wired, so up to 7.
