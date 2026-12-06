@@ -1,4 +1,4 @@
-<!-- Markdown copy of the living doc https://claude.ai/artifact/7qxQYhgh94QBykQCRzXGaV (revision 8) as of 2026-12-05. The doc is the source of truth. Written for the single-tank v0.1 station; IPs and register map are proposals. -->
+<!-- Markdown copy of the living doc https://claude.ai/artifact/7qxQYhgh94QBykQCRzXGaV (revision 47) as of 2026-12-06. The doc is the source of truth. -->
 
 # Water Station Demo: Presenter Script & Scenario Design
 
@@ -8,123 +8,147 @@ Dec 5, 2026 · @Gregory
 
 The demo runs five scripted scenarios on one water station in about 20 minutes: normal operation, unauthorized control, a frozen display, loss of supervision, and recovery. Every attack is a script the presenter fires from a console, on an isolated network, so each run is repeatable.
 
-**Story arc.** The audience first learns what normal looks like (tank cycling between setpoints, one HMI polling once a second). A "vendor" account then takes control and stops the pump. Next the attacker hides the damage by freezing the level on screen while the clear tank visibly drains. Then the operator screen goes dark and the station keeps running on its own. Finally the operator detects, contains, and recovers using local control.
+**Story arc.** The audience first learns what normal looks like (towers filling between their floats, one HMI polling once a second). A "vendor" account then takes control and stops the pump. Next the attacker hides the damage by freezing one tower on screen while it visibly drains. Then the operator screen goes dark and the station keeps running on its own. Finally the operator detects, contains, and recovers using local control.
 
-**Station setup (from Cyber\_City.md).** Clear upper tank over a catch reservoir, 12V pump, gravity return as town demand, float switches for low, high and high-high, an ultrasonic level sensor, a local Auto/Off/Hand switch, and an alarm beacon. The water controller is a Pi running a Python Modbus TCP server. The presenter laptop is the HMI and the monitoring station, fed by a mirror port on the managed switch.
+**Station setup.** One reservoir and pump (P-101) fill two sector water towers, Tank A (west) and Tank B (east), one at a time. Each tower drains by gravity back to the reservoir as town demand. The towers are **float-only** (Greg's call): each has floats at 15 mm (sector lights and emergency floor), 45 mm (fill start), 100 mm (fill stop) and 115 mm (high-high hard trip). There is no analog level sensor, so the screen shows which band the water is in, not a smooth level. The controller is **OpenPLC Runtime v4 on a Raspberry Pi**, running the Structured Text program `water_station.st`. It polls three ESP32 RTUs over Modbus TCP and serves the HMI on port 502. The presenter laptop is the HMI and the monitoring station, fed by a mirror port on the managed switch.
 
-**Guesses to confirm.** Items marked *(guess)* below are my assumptions, not something the source file fixes. The biggest ones:
+**Source of truth.** Addresses, alarm bits and defaults come from `water/plc/TAG_MAP.md` in the repo, which the controller thread owns. This doc tracks it; if they ever disagree, TAG_MAP.md wins. The registers each scenario touches are listed in the scenario below.
 
-- *(guess)* Controller is Python + pymodbus on the Pi, not OpenPLC. The scenarios work on either; only the injection scripts change.
-- *(guess)* The high-high float cuts pump power in hardware, and the low float drives the beacon directly, so the beacon still works when software lies.
-- *(guess)* The "vendor" is a second device (a spare laptop or a VM on the presenter laptop) routed, not NATed, through the OpenWrt router so its own IP shows in the traffic.
+**Guesses to confirm.** Marked *(guess)* below. The main ones are the HMI and vendor-host IP addresses, and that the vendor is a second device routed (not NATed) through the OpenWrt router so its own IP shows in the traffic. The register map itself is now settled.
 
 ### Hosts *(guess)*
 
 | Host | IP | Role |
 | --- | --- | --- |
-| Water controller (Pi) | 192.168.50.10 | Modbus TCP server, port 502, unit ID 1 |
-| HMI (presenter laptop) | 192.168.50.20 | Polls the controller once a second; the only allowed writer |
+| OpenPLC controller (Pi) | 172.16.3.50, Modbus TCP 502 | Modbus slave to the HMI; Modbus master to the RTUs; web UI (OpenPLC v4) |
+| RTU-100 pump station (ESP32) | 172.16.3.51:502 | Floats, flow, pump relay, beacon, horn |
+| RTU-200 / RTU-300 (Tank A / B) | 172.16.3.52 / .53:502 | Tower floats and fill/supply valves |
+| HMI (presenter laptop) | 172.16.3.20 *(guess)* | Polls the controller once a second and writes a heartbeat; the only allowed writer |
 | Sensor (Zeek + Suricata VM) | mirror port, no IP | Watches all OT traffic |
-| Vendor remote access | 10.99.0.50 | Attacker for scenarios 2 and 3, reached through a "vendor" firewall rule on the router |
+| Vendor remote access | 10.99.0.50 *(guess)* | Attacker for scenarios 2 and 3, reached through a "vendor" rule on the router |
 
-### Register map *(guess, proposed)*
+On one PC with no hardware, the simulator uses 127.0.0.1: the soft PLC on 5020, RTUs on 5021 to 5023, presenter panel on 5029. The scenario commands below use the real network; for a laptop rehearsal, change the host to 127.0.0.1 and the port to 5020.
 
-Modbus addresses are 0-based as sent on the wire.
+### Registers the scenarios use
 
-| Table | Address | Name | Values |
+OpenPLC serves a fixed slave layout: holding register `n` is `%QW n` for `n` under 1024 and `%MW(n-1024)` above. Status the HMI reads sits in holding registers 0 to 26; requests the HMI writes sit in 1024 and up. The RTUs' raw I/O is also readable on port 502 (coils 800 to 817, discrete inputs 800 to 821). Full list in [TAG_MAP.md](https://github.com/butgreg/cyber-city/blob/main/water/plc/TAG_MAP.md).
+
+| HR | Name | Used by | Meaning |
 | --- | --- | --- | --- |
-| Coil | 0 | Pump command | 1 run, 0 stop (obeyed only in Remote Manual) |
-| Coil | 1 | Alarm acknowledge | write 1 to acknowledge |
-| Discrete input | 0 / 1 / 2 | Low / High / High-high float | 1 when wet |
-| Discrete input | 3 | Local switch in Auto | 0 means Hand or Off at the panel |
-| Discrete input | 4 | Pump running feedback | from relay or flow sensor |
-| Input register | 0 | Tank level | 0 to 1000 (tenths of a percent) |
-| Input register | 1 | Comms status | 0 OK, 1 HMI lost |
-| Holding register | 0 | Mode | 0 Auto, 1 Remote Manual, 2 Off |
-| Holding register | 1 / 2 | Low / High setpoint | percent, default 30 / 80 |
-| Holding register | 10 | Sensor simulation ("vendor test mode") | 0 off, 1 hold the last level value |
+| 1 | MODE | status | 0 Off, 1 Auto, 2 Manual (Hand shows as 2) |
+| 2 | LOCAL | status | 1 = LOCAL, every HMI write is put back |
+| 4 | ALARMS1 | status | tank alarms, Tank A bits 0 to 7, Tank B bits 8 to 15; VENDOR\_TEST hides the LOW bit here |
+| 10 / 11 | BAND\_A / BAND\_B | status | tower band 0 to 4; frozen by VENDOR\_TEST |
+| 25 | FLOATS | status | HMI-facing float bits; frozen by VENDOR\_TEST |
+| 1024 | HMI\_HEARTBEAT | HMI write | changing count; stale 5 s = HMI lost |
+| 1025 | MODE\_REQUEST | HMI write | 0 Off, 1 Auto, 2 Manual |
+| 1026 | MANUAL\_PUMP | HMI write | 0/1, Manual only |
+| 1029 / 1030 | ACK / RESET | HMI write | write 1; ACK silences the horn only |
+| 1034 | VENDOR\_TEST | HMI write | **deliberate weakness** for scenario 3: 1 = Tank A, 2 = Tank B |
 
-Holding register 10 is the deliberate weakness for scenario 3. It mimics the test or simulation modes real vendors leave in field devices.
+VENDOR\_TEST mimics the test or simulation modes real vendors leave in field devices. Because the beacon uses the real alarms, VENDOR\_TEST cannot turn it off; that is what makes scenario 3 work.
 
 ## Scenario 1: Normal operation (about 3 min)
 
-The tank cycles between 30% and 80% on its own while one HMI reads the controller once a second; this is the baseline every later scenario breaks.
+Both towers cycle on their own, filling one at a time between the 45 mm and 100 mm floats, while one HMI reads the controller once a second. This is the baseline every later scenario breaks.
 
 |  | Detail |
 | --- | --- |
-| Injection | None. Console button "Reset to baseline" restores mode Auto, setpoints 30/80, sensor simulation off. |
-| Tank | Level falls with demand; pump starts near 30%, stops near 80%. Mark both setpoints on the tank with tape. |
-| Screen | Level bar and trend matching the tape marks, pump ON/OFF, mode AUTO, comms OK, no alarms. |
-| Modbus traffic | From 192.168.50.20 only: FC 1 (read coils), FC 2 (read discrete inputs), FC 3 (read holding), FC 4 (read input registers), once a second. No writes. |
-| Detection idea | Record the baseline: one client, read functions only, about 4 requests a second. Zeek `modbus.log` and ICSNPP `modbus_detailed.log` show it. Everything later is a departure from this. |
+| Injection | None. `python panel.py status` and `panel.py demand a 500` set the scene (west sector uses more water). |
+| Towers | A tower calls when its 45 mm float goes dry; the pump fills it to the 100 mm float, then stops. Priority tower first. Mark the float heights on a clear tower. |
+| Screen | Both towers' bands, which tower is filling, pump state, mode AUTO, comms OK, no alarms. |
+| Modbus traffic | Two flows. HMI 172.16.3.20 to the controller once a second: FC 3 reads of HR 0 to 26, FC 1 reads of the coil mirrors, and one FC 6 heartbeat write to HR 1024. Controller to the three RTUs (172.16.3.51 to .53), several times a second: float reads and pump/valve writes. |
+| Detection idea | Record the baseline: one HMI client whose only write is the heartbeat at HR 1024, plus three controller-to-RTU flows. Zeek `modbus.log` and ICSNPP `modbus_detailed.log` show them. Everything later is a departure from this. |
 
 **Presenter script**
 
-1. "This is our town's water tower. The pump fills it, and the open valve at the bottom is the town using water."
-2. Point at the tape marks. "The controller starts the pump at the low mark and stops it at the high mark. Nobody touches it."
-3. Wait for one pump start. "The screen and the tank agree. Hold onto that, because it's about to stop being true."
-4. Switch the laptop to the Zeek view. "Here's every message on this network. One computer, the operator screen, asking 'what's the level?' once a second. It only reads."
+1. "These are our two water towers, one for the west side of town, one for the east. The pump fills whichever is low, one at a time, and the town draws water back out by gravity."
+2. Point at the float marks on a clear tower. "The controller starts the pump when the water drops to this float and stops at this one. Nobody touches it."
+3. Wait for one fill. "The screen and the towers agree. Hold onto that, because it's about to stop being true."
+4. Switch the laptop to the Zeek view. "Here's every message on this network. The operator screen asks for status once a second and says 'I'm still here.' The controller talks to the three field units. That's all."
 
 **Talking points**
 
 - Industrial protocols like Modbus have no login and no encryption. Anything that can reach port 502 can read or write.
 - In OT, knowing normal is most of detection: a short allowlist of who talks to whom and with which functions.
-- The local Auto/Off/Hand switch and the hardware float switches are part of the design, not afterthoughts.
+- The Local/Remote and Hand-Off-Auto switches at the pump station, and the hard-wired float protection, are part of the design, not afterthoughts.
+- Station protection the scenarios run alongside (damage review, 6 Dec): HAND is hold-to-run and springs back to OFF. Every pump trip latches until RESET on the HMI or Hand-Off-Auto to OFF: an E-stop, the board lifted, a wet drip tray, a fill timeout, a flow mismatch or a low reservoir (ALARMS2 bits 11 to 14). If a rehearsal or a scenario trips the pump, press RESET before the next one, or the towers will not refill. In LOCAL a remote RESET is put back, but HOA to OFF still resets. HR 26 SAFE\_TO\_LIFT tells the crew when the board can be lifted. If the controller itself stops, each RTU turns its outputs off on its own (pump after 2 s, fill valves after 5 s).
 
 ## Scenario 2: Unauthorized control via vendor account (about 4 min)
 
-A script on the "vendor" host uses a stolen remote-access login to switch the station to Remote Manual and stop the pump; the tank drains and the HMI honestly shows what happened.
+A script on the "vendor" host uses a stolen remote-access login to switch the station to Manual and stop the pump; the towers drain under town demand and the HMI honestly shows what happened.
 
 |  | Detail |
 | --- | --- |
-| Injection | Console button "Vendor login" enables the router's vendor rule (10.99.0.50 to 192.168.50.10 port 502), then runs `vendor_stop.py` on the vendor host. The script writes HR 0 = 1 (Remote Manual), then coil 0 = 0 (pump stop). *(guess: the rule is pre-staged and toggled by script, standing in for a stolen VPN or remote-desktop login)* |
-| Tank | Pump stops mid-cycle. The level drops past the low tape mark and keeps falling. The low float trips the beacon. |
-| Screen | Mode changes to REMOTE MANUAL, pump OFF, level falling on the trend, then LOW LEVEL alarm. The event log shows "mode changed" with no operator action. |
-| Modbus traffic | New TCP session from 10.99.0.50. FC 6 write single register, address 0, value 1. FC 5 write single coil, address 0, value 0x0000. The HMI keeps polling and reads the new values. |
-| Detection idea | Suricata: any Modbus write not from the HMI (rule W1 in the appendix). Zeek: a new originator to port 502 in `conn.log`, and `modbus_detailed.log` rows with func WRITE\_SINGLE\_REGISTER and WRITE\_SINGLE\_COIL from that host. |
+| Injection | Console button "Vendor login" enables the router's vendor rule (10.99.0.50 to 172.16.3.50 port 502), then runs `vendor_stop.py` on the vendor host. The script writes HR 1025 (MODE\_REQUEST) = 2 (Manual), then HR 1026 (MANUAL\_PUMP) = 0. The pump stops and neither tower fills. *(guess: the rule is pre-staged and toggled by the script, standing in for a stolen VPN or remote-support login)* |
+| Towers | With the pump held off, both towers fall under demand, past the 45 mm fill-start float and toward the 15 mm emergency floor. |
+| Screen | Mode changes to MANUAL, pump OFF, bands dropping, then a LOW alarm on the first tower to reach it. The event log shows "mode changed" with no operator action. |
+| Modbus traffic | New TCP session from 10.99.0.50 to port 502. FC 6 write single register, address 1025, value 2. FC 6 write single register, address 1026, value 0. The HMI keeps polling and reads the new mode. |
+| Detection idea | Suricata: any Modbus write not from the HMI (rule W1 in the appendix). Zeek: a new originator to port 502 in `conn.log`, and `modbus_detailed.log` rows with WRITE functions from that host. |
+
+OpenPLC v4 has no web login page like v3's, so there is no "default password" version of this attack to show. The attack is the Modbus write itself, which needs no login at all.
 
 **Presenter script**
 
 1. "Our pump vendor has a remote login so they can help at 2 a.m. Their password was reused on another site that got breached."
 2. Press "Vendor login". "I'm now the attacker, on the vendor's account."
-3. Point at the pump as it stops. "Two messages. That's all it took."
-4. Point at the screen. "The screen isn't lying yet. It says remote manual, pump off. If an operator is watching, they'd see it."
+3. Point at the pump as it stops and the towers start to fall. "Two messages. Switch it to manual, then tell it the pump is off."
+4. Point at the screen. "The screen isn't lying yet. It says manual, pump off. If an operator is watching, they'd see it."
 5. Switch to the Suricata alert. "And the network sensor sees a computer that has never written to this controller suddenly writing to it."
-6. Leave the tank draining into scenario 3, or press "Reset to baseline" first. *(ask: run 2 and 3 as one continuous attack, or reset between?)*
+6. Leave the towers draining into scenario 3, or press "Reset to baseline" first. *(ask: run 2 and 3 as one continuous attack, or reset between?)*
 
 **Talking points**
 
 - Third-party remote access is a leading way into water systems. Ask: is it always on, shared, protected by MFA, logged?
-- The attacker didn't need a vulnerability. Modbus does what any client tells it.
+- The attacker didn't need a vulnerability or a password on the controller. Modbus does what any client tells it.
 - Detection worked because the baseline had one writer. Where real plants have many writers, this rule gets noisy.
-- Stopping a pump is visible. The next attacker step is to hide it.
+- Stopping the pump is visible. The next attacker step is to hide it.
 
 ## Scenario 3: Misleading display with a frozen level (about 4 min)
 
-The attacker turns on the controller's sensor simulation mode so the reported level freezes at a normal-looking value, then stops the pump; the screen says all is well while the clear tank drains in front of the audience.
+The attacker turns on the controller's vendor test mode for one tower, so its band and floats freeze on the HMI and its low alarm is hidden there; the screen says that tower is fine while it visibly drains, and a float-wired lamp exposes the lie.
 
 |  | Detail |
 | --- | --- |
-| Injection | Console button "Hide it" runs `vendor_freeze.py` from 10.99.0.50. It waits until the level is near 60%, writes HR 10 = 1 (hold last level), then HR 0 = 1 and coil 0 = 0. The controller serves the held value in IR 0 and suppresses the software low-level alarm while simulation is on. *(guess: this alarm suppression is part of the scripted "test mode"; tell me if you'd rather the attacker suppress it with a separate write)* |
-| Tank | Pump off, level dropping steadily well below the low tape mark. The beacon, wired straight to the low float, still turns on. |
-| Screen | Level frozen at about 60%, flat trend line, no alarms. *(guess: mode still reads AUTO because the script restores HR 0 display; or show REMOTE MANUAL as a clue the sharp-eyed can catch. Your call.)* |
-| Modbus traffic | FC 6 writes to HR 10 and HR 0, FC 5 to coil 0, all from 10.99.0.50. After that, every FC 4 response carries the identical level value while the pump-running input reads 0. |
-| Detection idea | Suricata: write to HR 10 from any host (rule W2). Zeek physics check: a short script that flags when the level register is unchanged for 30 polls while the pump is off and demand is on, since a real tank always moves. The beacon is the out-of-band check. |
+| Injection | Console button "Hide it" runs `vendor_freeze.py` from 10.99.0.50. It waits until Tank A is mid-band, writes HR 1034 (VENDOR\_TEST) = 1 (Tank A), then stops the pump as in scenario 2. The program freezes Tank A's BAND\_A (HR 10) and its bits in FLOATS (HR 25) at their last values on the HMI, and masks Tank A's LOW bit in ALARMS1 (HR 4). Control keeps using the real floats. |
+| Towers | Tank A drains under demand, visibly, past its 45 mm float and toward the 15 mm floor. The float-wired lamp XL-203, on Tank A's 45 mm float, lights when the water passes it. |
+| Screen | Tank A's band and floats frozen at a normal-looking step, no alarm on Tank A. Tank B behaves normally, which makes the frozen tower stand out to anyone who looks closely. Mode reads MANUAL. |
+| Modbus traffic | FC 6 write to HR 1034 (value 1), then the scenario 2 writes, all from 10.99.0.50. After that, every FC 3 status read carries the same BAND\_A and FLOATS bits for Tank A while the RTU-200 reads the controller makes show the floats actually changing. |
+| Detection idea | Suricata: write to HR 1034 from any host (rule W2). Zeek physics check: flag when BAND\_A is unchanged for 30 polls while the pump is off and Tank A is calling, or compare the HMI-facing band with RTU-200's raw floats on the same wire (sketch Z3). The lamp XL-203 is the out-of-band check. |
 
 **Presenter script**
 
 1. "Stopping the pump got noticed. So the attacker turns on a vendor test mode that most operators don't know exists."
-2. Press "Hide it". Ask the audience: "What does the screen say? What does the tank say?"
-3. Let them notice the gap. "An operator in a control room 20 miles away only has the screen."
-4. Point at the beacon. "This light is wired to a float switch, not to the computer. Software can't lie to it."
-5. Show the Zeek notice. "The network sensor caught the write to the test-mode register, and it noticed the level hasn't moved in 30 seconds. Real water always moves."
+2. Press "Hide it". Ask the audience: "What does the screen say about the west tower? What does the tower itself say?"
+3. Let them notice the gap. "An operator in a control room 20 miles away only has the screen, and the screen says this tower is fine."
+4. Point at the lamp as it lights. "This lamp is wired straight to a float in the tower. No computer, no network. Software can't turn it off."
+5. Show the Zeek notice. "The sensor caught the write to the test-mode register, and it noticed the west tower's level hasn't moved while the east tower's has. Real water moves."
 
 **Talking points**
 
 - This mirrors real ICS attacks that replayed normal values to operators while changing the process, such as Stuxnet.
-- Independent alarms and physical checks (sight glass, rounds, a second sensor) catch what the screen hides.
+- Independent indication catches what the screen hides. Here it's a lamp wired only to a float, which no network write can reach.
 - Hidden test, simulation and debug modes in field devices are part of the attack surface. Ask vendors what's in yours.
-- Detection can check physics, not just packets: values that should change, and don't.
+- Detection can check physics, not just packets: a value that should change and doesn't, or two readings of the same thing that disagree.
+- The beacon still fires too. The controller runs it from the real alarms, so the vendor test mode can freeze the screen but not silence the station.
+
+### Making scenario 3 honest: options
+
+As built today, two things break the scenario 3 reveal. The beacon is a relay output on RTU-100, so any network client can silence it by sending ACK. The controller also still raises the low-level alarm while the level display is frozen. The towers now use floats only, at 15 mm (service lights), 45 mm (fill start), 100 mm (fill stop) and 115 mm (high-high). So "freeze the level" now means holding the HMI's float bits, or the step level built from them, at a normal-looking step.
+
+Decided (Greg, 2026-12-05): options 1 + 4 + 5. The lamps are in the wiring plan as XL-203 (Tower A) and XL-303 (Tower B). That means a lamp on each tower's 45 mm float, the controller fix, and test mode hiding the alarm. It costs about $4 for both towers and makes the line "software can't lie to it" true. Prices are rough estimates, not checked carts.
+
+| # | Option | Rough cost | Can the network silence it? | Trade-offs |
+| --- | --- | --- | --- | --- |
+| 1 | **Lamp on the 45 mm fill-start float.** The same float that feeds the RTU input also switches a 12V LED or buzzer, in parallel. There's no relay, RTU or code in the lamp's path. | \~$2 per tower (LED/buzzer + resistor) | No | Truly independent, and it needs no new float. It trips about halfway down, so the reveal comes early in scenario 3. It can't be acknowledged, so it stays on until the level recovers. Check the float's contact rating covers both loads (an LED draws about 20 mA). |
+| 2 | **Lamp on the 15 mm float.** Use the float that already drives the service lights. | \~$2 per tower | No | The service lights already do this, but they trip near the bottom, which the review says is late. The audience waits most of the scenario. |
+| 3 | **Level scale or sight tube.** A printed scale on a clear tower, or a clear tube teed off the tower base beside an opaque tower. | \~$1 for a scale, \~$5 for a tube | No | Passive and honest, and shows level continuously. It's hard to read from the back of a room, and a tube adds a leak point. |
+| 4 | **Controller fix (no hardware).** ACK only silences the buzzer; the beacon light stays on while the condition is present. ACK and RESET are refused in LOCAL. | $0 | Yes, by an attacker inside the controller | Fixes review findings C2 and M4 in code. On its own the beacon is still software, so the script must stop saying "software can't lie to it". |
+| 5 | **Test mode also hides the low alarm.** VENDOR\_TEST masks the low-level alarm on the HMI as well as freezing the float bits. | $0 | n/a | Gives a clean "screen says all is well" moment. The other choice keeps the alarm visible as a clue for sharp-eyed viewers, but that muddies the story. |
+| 6 | **Local float indicator LEDs on RTU-100.** LEDs on the RTU show its own float inputs. | \~$2 | Only by attacking the RTU directly | Shows "field device vs control room" well. It's still firmware, and it's a second display people have to read. |
+| 7 | **Mechanical float flag.** A float on a rod raises a flag above the tower roof, like a target-board gauge on a real tank. | \~$1 printed | No | Very visible from a distance. It needs a roof hole and a guide, and can stick. |
+
+With options 1 and 5, scenario 3 plays like this. The screen shows 60% and no alarms. The tower visibly drains. Then a lamp wired only to a float lights up, and nothing on the network can turn it off.
 
 ## Scenario 4: Loss of supervision (about 3 min)
 
@@ -132,24 +156,24 @@ The operator screen loses contact with the controller, and the station keeps cyc
 
 |  | Detail |
 | --- | --- |
-| Injection | Start from baseline (Auto). The presenter physically unplugs the HMI's Ethernet cable at the switch, so the audience sees the cause. Backup: console button that blocks 192.168.50.20 on the router. *(guess: unplugging is more memorable; tell me if the laptop must stay on the OT network for the Zeek view)* |
-| Tank | No change. Pump still starts at 30% and stops at 80%. |
-| Screen | After 3 missed polls, a red COMMS LOST banner, values grey with "last updated" time, trend stops. The controller sets IR 1 = 1 and flashes a local comms LED. *(guess: a local LED on the panel, not the main beacon, so it isn't confused with the low-level alarm)* |
-| Modbus traffic | Polls from 192.168.50.20 stop. TCP session ends (RST or idle timeout). No Modbus traffic at all until the cable goes back in, then a new session and polls resume. |
-| Detection idea | Detect absence: a Zeek script that tracks the last Modbus request per HMI-to-controller pair and raises a notice after 10 s of silence (sketch Z2 in the appendix). Pair with the controller's own watchdog in IR 1. |
+| Injection | Start from baseline (Auto). The presenter physically unplugs the HMI's Ethernet cable at the switch, so the audience sees the cause. Backup: console button that blocks 172.16.3.20 on the router. *(guess: unplugging is more memorable; tell me if the laptop must stay on the OT network for the Zeek view)* |
+| Towers | No change. Both keep cycling between their floats. |
+| Screen | After 3 missed polls, a red COMMS LOST banner, values grey with "last updated" time. Inside the controller the heartbeat at HR 1024 stops changing; after 5 s the program raises HMI comms lost (ALARMS2 bit 10) and sets bit 3 in COMMS (HR 22). If the station was in remote Manual, it drops to Auto. |
+| Modbus traffic | Polls and heartbeat writes from 172.16.3.20 stop. The TCP session ends (RST or idle timeout). The controller-to-RTU flows carry on unchanged, which is the point. When the cable goes back in, a new session starts and polls resume. |
+| Detection idea | Detect absence: a Zeek script that tracks the last heartbeat write to HR 1024 and raises a notice after 10 s of silence (sketch Z2). Pair with the controller's own HMI-comms alarm. |
 
 **Presenter script**
 
 1. "What if the attacker, or a backhoe, cuts the link between the control room and the station?"
 2. Unplug the cable and hold it up. "The operator is blind."
-3. Point at the tank. "But the water tower doesn't care. The controller at the site still knows the rules."
-4. Wait for a pump start or stop. "That's local control. The screen supervises; it doesn't run the plant."
+3. Point at the towers. "But the water system doesn't care. The controller at the site still knows the rules and keeps both towers full."
+4. Wait for a fill to start or stop. "That's local control. The screen supervises; it doesn't run the plant."
 5. Plug back in. "Comms restored, and the screen catches up. Now we know what we missed."
 
 **Talking points**
 
-- Designing for comms loss is a choice: the controller should keep a safe local mode, not freeze or shut down.
-- Ask what your controller does on comms loss. *(ask: should the controller drop from Remote Manual back to Auto after a timeout? That makes scenario 4 also undo scenario 2, which is a good point but a different story.)*
+- Designing for comms loss is a choice: the controller keeps running Auto locally rather than freezing or shutting down.
+- This design drops a remote Manual run back to Auto after 5 s without the HMI, because nobody is watching it. That also quietly undoes a scenario 2 attack, which is worth pointing out.
 - Silence is a signal. Many monitoring setups only alert on bad traffic and miss missing traffic.
 - Availability matters more than confidentiality in OT, which flips the usual IT priority order.
 
@@ -161,66 +185,76 @@ The operator cuts off the vendor path, takes local control at the panel, restore
 
 |  | Detail |
 | --- | --- |
-| Injection | Presenter actions, not scripts, in this order. (1) Contain: console button "Revoke vendor" disables the router rule and the vendor account. (2) Local: turn the panel switch from Auto to Hand. The controller now rejects all remote writes. (3) Restore: console button "Restore known-good" writes HR 0 = 0, HR 10 = 0, setpoints 30/80 from a saved baseline, and shows a config hash that matches the golden copy. (4) Verify: watch the tank. (5) Return the panel switch to Auto. |
-| Tank | In Hand the pump runs and the tank refills visibly. Beacon clears when the low float lifts. After Auto, normal cycling resumes. |
-| Screen | Level jumps from the frozen 60% to the real value the moment simulation mode clears. Mode shows LOCAL HAND, then AUTO. Event log shows the revoke, the restore and the hash match. |
-| Modbus traffic | The vendor script keeps retrying: the router now drops it (TCP SYNs with no reply). *(optional)* If a write did arrive while in Hand, the controller answers with Modbus exception 0x04 (server device failure) or 0x01 *(guess: pick one and keep it consistent)*. The restore writes come only from 192.168.50.20. Reads continue as in baseline. |
-| Detection idea | Zeek `conn.log` shows the blocked vendor attempts (S0 state). Suricata or Zeek flag Modbus exception responses. Confirm the post-recovery traffic matches the scenario 1 baseline again: one client, reads only. |
+| Injection | Presenter actions, not scripts, in this order. (1) Contain: console button "Revoke vendor" disables the router rule and the vendor account. (2) Local: turn the Local/Remote key switch (HS-102) to LOCAL. The program now puts back every remote write, including mode, ACK and RESET. (3) Restore: write MODE\_REQUEST = Auto and VENDOR\_TEST = 0 from the HMI, and compare the hash of the running OpenPLC program with the golden copy. (4) Verify: watch the towers. (5) Return the key switch to REMOTE. |
+| Towers | In Auto the pump refills the low tower and the bands climb. The lamp XL-203 clears when Tank A passes its 45 mm float. |
+| Screen | Tank A's band jumps from the frozen value to the real one the moment VENDOR\_TEST clears. Mode shows LOCAL, then AUTO. Event log shows the revoke, the restore and the hash check. |
+| Modbus traffic | The vendor script keeps retrying: the router now drops it (TCP SYNs with no reply). OpenPLC does not refuse writes in LOCAL with a Modbus exception; it accepts them and the program copies the active value back on the next scan, so the HMI reads back the old value. The restore writes come only from 172.16.3.20. Reads continue as in baseline. |
+| Detection idea | Zeek `conn.log` shows the blocked vendor attempts (S0 state). Confirm the post-recovery traffic matches the scenario 1 baseline again. Optional: flag "ignored writes", where a write to HR 1025 is followed by a read showing a different value (Z4). |
 
 **Presenter script**
 
 1. "The alerts fired. Step one isn't fixing the pump, it's closing the door." Press "Revoke vendor".
-2. Turn the panel switch to Hand. "Now the station only takes orders from a person standing here."
+2. Turn the key switch to LOCAL. "Now the station only takes orders from a person standing here. It even ignores a remote acknowledge or reset."
 3. Point to the vendor terminal still retrying. "The attacker is still trying, and getting nothing."
-4. Press "Restore known-good". "We don't trust the current settings. We load the ones we saved before the incident and check the fingerprint matches."
-5. Point at the screen jump. "There's the real level. It was 60% on the screen and about 15% in the tank."
-6. Watch the tank refill past the low mark, then switch back to Auto. "We trust the screen again only after the tank agrees with it."
+4. Restore the known-good settings. "We don't trust the current settings or even the program. We load what we saved before the incident and check the fingerprint matches."
+5. Point at the screen jump. "There's the real level for the west tower. The screen had it frozen while the tower was nearly empty."
+6. Watch the tower refill, then turn the key back to REMOTE. "We trust the screen again only after the tower agrees with it."
 
 **Talking points**
 
 - Recovery order: contain, take local control, restore known-good, verify physically, then return to normal.
-- Recovery depends on preparation: a saved configuration, a way to cut remote access fast, and staff who can run the station by hand.
-- Afterwards: rotate shared passwords, require MFA and time-limited vendor access, remove or lock test modes, and keep the detections from this demo.
+- Recovery depends on preparation: a saved configuration and program, a way to cut remote access fast, and staff who can run the station by hand.
+- Note the gap the review found: today LOCAL only works because the program puts writes back. If an attacker is faster than the scan, or the switch is in REMOTE, that protection is softer than "a person standing here" sounds. Say that honestly.
+- Afterwards: rotate shared passwords, require MFA and time-limited vendor access, lock down or remove the test mode, and keep the detections from this demo.
 - Ties to EPA and CISA guidance for water systems on remote access and exposed HMIs. *(guess: you may want a slide with a specific advisory)*
 
 ## Detection appendix
 
-These are starting sketches written against the guessed IPs and register map above; none has been run yet. Suricata's Modbus parser is usually off by default, so check that `app-layer.protocols.modbus.enabled` is `yes` in `suricata.yaml`. Keyword syntax is from the [Suricata Modbus keyword docs](https://docs.suricata.io/en/latest/rules/modbus-keyword.html); Zeek log names are from [ICSNPP-Modbus](https://packages.zeek.org/packages/view/c828dd70-9348-11eb-81e7-0a598146b5c6).
+These are starting sketches against the final TAG\_MAP.md addresses and the guessed IPs; none has been run yet. Suricata's Modbus parser is usually off by default, so check that `app-layer.protocols.modbus.enabled` is `yes` in `suricata.yaml`. Keyword syntax is from the [Suricata Modbus keyword docs](https://docs.suricata.io/en/latest/rules/modbus-keyword.html); Zeek log names are from [ICSNPP-Modbus](https://packages.zeek.org/packages/view/c828dd70-9348-11eb-81e7-0a598146b5c6).
 
-**Suricata W1, any write not from the HMI (scenario 2, 3)**
-
-```
-alert modbus !192.168.50.20 any -> 192.168.50.10 502 (msg:"WATER Modbus write from non-HMI host"; flow:to_server,established; modbus: access write; classtype:attempted-admin; sid:9100001; rev:1;)
-```
-
-**Suricata W2, write to the sensor simulation register (scenario 3)**
+**Suricata W1, any write not from the HMI (scenarios 2 and 3)**
 
 ```
-alert modbus any any -> 192.168.50.10 502 (msg:"WATER write to sensor simulation register HR10"; flow:to_server,established; modbus: access write holding, address 10; classtype:attempted-admin; sid:9100002; rev:1;)
+alert modbus !172.16.3.20 any -> 172.16.3.50 502 (msg:"WATER Modbus write from non-HMI host"; flow:to_server,established; modbus: access write; classtype:attempted-admin; sid:9100001; rev:1;)
 ```
 
-**Zeek Z1, new Modbus client (scenario 2).** Alert on any `conn.log` originator to port 502 that isn't 192.168.50.20, and on `modbus_detailed.log` rows whose `func` starts with WRITE from that host.
+**Suricata W2, write to the vendor test register (scenario 3)**
 
-**Zeek Z2, HMI polling stopped (scenario 4)**
+```
+alert modbus any any -> 172.16.3.50 502 (msg:"WATER write to VENDOR_TEST HR1034"; flow:to_server,established; modbus: access write holding, address 1034; classtype:attempted-admin; sid:9100002; rev:1;)
+```
+
+**Suricata W3, write to the RTU output mirror coils (bonus)**
+
+```
+alert modbus any any -> 172.16.3.50 502 (msg:"WATER write to RTU output mirror coils"; flow:to_server,established; modbus: access write coils, address >799; classtype:attempted-admin; sid:9100003; rev:1;)
+```
+
+OpenPLC v4 has no web login page, so the scenario 2 web-UI rule from the earlier draft is dropped. Watch the Modbus writes instead.
+
+**Zeek Z1, new Modbus client (scenario 2).** Alert on any `conn.log` originator to 172.16.3.50 port 502 other than 172.16.3.20, and on `modbus_detailed.log` rows whose `func` starts with WRITE from that host.
+
+**Zeek Z2, HMI heartbeat stopped (scenario 4)**
 
 ```
 module WaterOT;
-export { redef enum Notice::Type += { HMI_Silent, Level_Frozen }; }
+export { redef enum Notice::Type += { HMI_Silent, Band_Frozen }; }
 
-const hmi = 192.168.50.20;
-global last_poll: time = network_time();
+const hmi = 172.16.3.20;
+const hb_addr = 1024;
+global last_hb: time = network_time();
 global alerted = F;
 
-event modbus_message(c: connection, headers: ModbusHeaders, is_orig: bool)
+event modbus_write_single_register_request(c: connection, headers: ModbusHeaders, address: count, value: count)
     {
-    if ( is_orig && c$id$orig_h == hmi ) { last_poll = network_time(); alerted = F; }
+    if ( c$id$orig_h == hmi && address == hb_addr ) { last_hb = network_time(); alerted = F; }
     }
 
 event check_silence()
     {
-    if ( ! alerted && network_time() - last_poll > 10 sec )
+    if ( ! alerted && network_time() - last_hb > 10 sec )
         {
-        NOTICE([$note=HMI_Silent, $msg="No Modbus polls from HMI for 10s"]);
+        NOTICE([$note=HMI_Silent, $msg="No HMI heartbeat for 10s"]);
         alerted = T;
         }
     schedule 5 sec { check_silence() };
@@ -229,32 +263,33 @@ event check_silence()
 event zeek_init() { schedule 5 sec { check_silence() }; }
 ```
 
-**Zeek Z3, level value frozen (scenario 3)**
+**Zeek Z3, HMI-facing band frozen (scenario 3)**
 
 ```
-global last_level = 0;
+global last_band = 0;
 global same_count = 0;
 
-event modbus_read_input_registers_response(c: connection, headers: ModbusHeaders, registers: ModbusRegisters)
+event modbus_read_holding_registers_response(c: connection, headers: ModbusHeaders, registers: ModbusRegisters)
     {
-    if ( |registers| == 0 ) return;
-    if ( registers[0] == last_level ) ++same_count; else same_count = 0;
-    last_level = registers[0];
+    # The status block HR 0-26 is the only 27-register read the HMI makes.
+    # BAND_A is HR 10, so registers[10] here.
+    if ( c$id$orig_h != WaterOT::hmi || |registers| != 27 ) return;
+    if ( registers[10] == last_band ) ++same_count; else same_count = 0;
+    last_band = registers[10];
     if ( same_count == 30 )
-        NOTICE([$note=WaterOT::Level_Frozen, $conn=c, $msg=fmt("Tank level stuck at %d for 30 polls", last_level)]);
+        NOTICE([$note=WaterOT::Band_Frozen, $conn=c, $msg=fmt("Tank A band stuck at %d for 30 polls", last_band)]);
     }
 ```
 
-Z3 assumes the HMI reads IR 0 as the first register in its FC 4 request. A sharper version also checks that the pump-running input is 0, since a full, idle tank with no demand could legitimately sit still. Z2 relies on traffic still arriving from other hosts to move `network_time()` forward; on a quiet live sensor, switch to `current_time()`.
+Z2 and Z3 go in one script file, so Z3 can use the hmi constant from the module. Z3 tells the status block apart by its length (27 registers since SAFE\_TO\_LIFT was added at HR 26), because the response event doesn't carry the request's start address. A sharper version compares BAND\_A with RTU-200's raw floats on the same wire, which also catches a freeze while the tower is idle. Z2 relies on the controller-to-RTU polling to keep `network_time()` moving.
 
-**Zeek Z4, exception responses (scenario 5).** The base Zeek `modbus.log` has an `exception` field; alert when it is set.
+**Zeek Z4, ignored writes (scenario 5).** Pair each write to HR 1025 with the next read of HR 1025 from the same client and flag a mismatch. This shows a client trying to change a station that is in LOCAL.
 
 ## Open questions
 
-- [ ] Controller: Python + pymodbus or OpenPLC? Everything here assumes Python.
-- [ ] Hardware: the Pi + relay build from the parts list, or the ESP32 + used laptop build from the earlier plan?
+- [ ] Confirm the HMI and vendor-host IPs (TAG\_MAP.md marks 172.16.3.20 and 10.99.0.50 as guesses).
 - [ ] Vendor host: a separate device, or a VM on the presenter laptop?
 - [ ] Run scenarios 2 and 3 as one continuous attack, or reset between them?
 - [ ] Running order: 1-2-3-4-5 with a re-stage before recovery, or 1-4-2-3-5?
-- [ ] On comms loss, should the controller fall back from Remote Manual to Auto?
+- [ ] Does the OpenPLC program expose a config/program hash the "Restore known-good" step can show? The controller thread is building this.
 - [ ] Audience and time slot: is about 20 minutes right, and is this for CPT 174 classmates or a general audience?
