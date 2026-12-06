@@ -56,7 +56,7 @@ rows=[['W-A','RTU-100 -> RTU-200 (Tank A)','4-core 18 AWG (red +12V, black 0V, w
 ['W-B','RTU-100 -> RTU-300 (Tank B)','4-core 18 AWG, same colours','~2.6 m','F5 3A','<=2.5 A, drop ~0.27 V'],
 ['W-P','Pump station -> P-101 pump','2-core 20 AWG silicone','~0.5 m','F2 3A','~1 A'],
 ['W-S','RTU-200/300 -> valve house','4-core 22 AWG (fill +/-, supply +/-), via grommeted hole','~0.3 m','Fa/Fb 2A','1.1 A per valve'],
-['W-L','RTU-200/300 -> tower','6-core 24 AWG: LSHH pair, LSL pair, light +/-','~0.4 m','Fc 1A','<0.3 A'],
+['W-L','RTU-200/300 -> tower floats','8-core 24 AWG (4 float pairs) out the jar lid, down a leg channel','~0.7 m','Fc 1A','<50 mA'],
 ['W-U','RTU-200/300 -> A02YYUW','sensor lead (4 wire, 3.3V/GND/TX/RX)','~0.4 m','Fc 1A','<20 mA'],
 ['W-R','RTU-100 -> reservoir floats, flow','6-core 24 AWG: LSLL-100, LSL-100, YF-S401 3 wire','~0.6 m','F6 1A','signals'],
 ['W-E','RTU-100 -> E-stop, ZS-001','4-core 22 AWG (both in series with K1 coil)','~1.0 m','via K1 rung','coil ~0.15 A'],

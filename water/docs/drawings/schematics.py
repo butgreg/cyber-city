@@ -189,7 +189,7 @@ def tank_site(path):
         # 7 low-level lamp on LSL-202 (fill start float)
         y=-26.4; start(d,y,'7')
         d.add(elm.Line().right(2.6).label('after Fc', loc='top', fontsize=9))
-        lf=d.add(elm.Switch().right().label('LSL-202 (60 mm)\nclosed when BELOW', loc='top'))
+        lf=d.add(elm.Switch().right().label('LSL-202 (45 mm)\nclosed when BELOW', loc='top'))
         n7=lf.end; d.add(elm.Dot().at(n7))
         r7=d.add(elm.Resistor().right().label('1k', loc='top'))
         l7=d.add(elm.LED().right().label('XL-203 low-level\nlamp (or buzzer)', loc='top'))
@@ -200,7 +200,7 @@ def tank_site(path):
         note(d,-31.1,'The service lights stay on only while the tank is above its emergency floor AND the supply valve has power: a lamp the attacker cannot fake from the network.')
         note(d,-32.0,'FD (fill demand) goes high whenever the fill valve has power, so the pump station sees a real fill request without the network.')
         note(d,-33.8,'Lamp path has no relay and no RTU: float -> 1k -> lamp. Load about 15 mA plus 0.3 mA divider, far under the float rating of 0.5A / 10W.')
-        note(d,-32.9,'Level is four floats per tower, no analog sensor: LSL-x01 17 mm (lights), LSL-x02 60 mm (fill start), LSH-x01 103 mm (fill stop), LSHH-x01 119 mm (hard trip).')
+        note(d,-32.9,'Level is four floats per tower, no analog sensor: LSL-x01 15 mm (lights), LSL-x02 45 mm (fill start), LSH-x01 100 mm (fill stop), LSHH-x01 115 mm (hard trip). Float leads leave through the jar lid and run down one tower leg.')
 
 pump_station('./pump-station-schematic.svg')
 tank_site('./tank-site-schematic.svg')
