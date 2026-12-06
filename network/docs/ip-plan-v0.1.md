@@ -57,10 +57,25 @@ These match `water/plc/TAG_MAP.md` and the scenario script.
 
 ### Equipment for v1
 
-- **Switch:** an 8-port managed switch with port mirroring has 7 usable ports. The Pi, the laptop and
-  the router uplink take 3; the RTUs take 3 more if wired. Wi-Fi RTUs need an access point bridged
-  onto VLAN 30, so the mirror port still sees their traffic.
-- **Router:** a small OpenWrt router holds the gateway and the vendor rule.
+On hand from the legacy diorama (Kris, 6 Dec 2026): **one Ubiquiti switch and two Ubiquiti
+EdgeRouter X**. That covers the router and switch, so the concept's travel router and 8-port switch
+(about $60) don't need buying.
+
+| Device | Role in v1 | Notes |
+|---|---|---|
+| EdgeRouter X #1 | OT gateway `172.16.3.1` and firewall, VLAN 30, vendor rule | EdgeOS does VLANs and firewall rules. Its uplink port goes to the vendor side |
+| EdgeRouter X #2 | "Vendor site" router for `10.99.0.0/24`, in front of the vendor host | Makes scenarios 2 and 3 a real remote connection crossing a router, not a laptop on the same wire. A spare if not needed |
+| Ubiquiti switch | Access switch for VLAN 30, mirror port to the monitoring sensor | **Model still to confirm**: port count and port mirroring decide whether the RTUs can be wired |
+
+- Port count: the Pi, the HMI laptop, the router uplink and the mirror port take 4; wired RTUs take
+  3 more. Wi-Fi RTUs need an access point bridged onto VLAN 30, so the mirror port still sees their
+  traffic.
+- **Before reusing the legacy units, back up their configs**, then copy only the VLAN numbers and
+  subnets into this file: they should settle the **GUESS** rows below. Don't commit the config files,
+  since they hold the old admin passwords and keys. Then factory-reset each unit and set new
+  passwords.
+- Check each unit's firmware. EdgeOS on the ER-X is old and only gets occasional updates; update it
+  before connecting a laptop that also goes on other networks.
 
 ## Reserved for v2.x
 
@@ -82,6 +97,8 @@ commit it; copy only addresses and VLAN numbers into this file.
 ## Open questions
 
 - [ ] Wired or Wi-Fi RTUs (also open in the water wiring plan)?
-- [ ] Is the legacy pfSense box or Ubiquiti switch still around to reuse for v1?
+- [x] ~~Is the legacy pfSense box or Ubiquiti switch still around?~~ The Ubiquiti switch and two
+      EdgeRouter X are (6 Dec 2026). The pfSense box isn't needed for v1.
+- [ ] Which Ubiquiti switch model is it, and does it support port mirroring?
 - [ ] Do the legacy VLAN numbers, and the sectors behind `172.16.1.0/24` and `172.16.2.0/24`, match
-      the legacy CyberRange PDF?
+      the EdgeRouter and switch configs or the legacy CyberRange PDF?
