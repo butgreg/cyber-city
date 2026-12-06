@@ -270,11 +270,13 @@ Guesses in this version:
 - Cable run lengths come from the scan and assume the board is open underneath.
 - The LSHH relays (K-201, K-301) are needed because the float's 0.5A rating is below the valve's 1.1A.
 
-Questions for Greg:
+Questions for Greg (answers from Kris on 6 Dec 2026 are recorded here ahead of the living doc; "proposed" still needs Greg's agreement):
 
-- [ ] Which edge of the board faces the audience?
-- [ ] Is there 30 x 40 cm free on the table beside the back-left corner for the reservoir, plus room for a separate shelf beside it for the pump station box?
-- [ ] Should the RTUs connect by Wi-Fi, or by wired Ethernet ($15 more) so the legacy VLAN 30 switch ports and the monitoring mirror port see their traffic?
-- [ ] Should the high-high trips latch until someone presses a reset button, like a real safety system? Pump trips now latch in the PLC; the LSHH relays still reset by themselves when the level drops.
-- [ ] Is the legacy Water Pi (172.16.3.50) still around and working? Reusing it as the OpenPLC host saves about $60.
+- [x] Which edge of the board faces the audience? **The front.** The back-left corner, where the reservoir goes, is the back. The salvaged Pi touchscreen sits at the front-right corner.
+- [x] Is there 30 x 40 cm free on the table beside the back-left corner for the reservoir, plus room for the pump station box? **Yes, both.**
+- [ ] Should the RTUs connect by Wi-Fi, or by wired Ethernet ($15 more) so the switch ports and the monitoring mirror port see their traffic? Depends on the Ubiquiti switch's port count and mirroring (`network/docs/ip-plan-v0.1.md`).
+- [x] Should the high-high trips latch until someone presses a reset button, like a real safety system? **Proposed: yes.** Today the LSHH relays reset by themselves when the level drops. A hardware latch means a seal-in: the coil is fed through the LSHH float, then a K-201 / K-301 contact with a momentary (normally open) RESET push button across it. A tripped relay stays dropped until RESET is pressed with the float dry. That needs a second contact on each relay (or a second relay) and a button on the pump-station lid; the ladder drawings need redrawing. Side effect: after any power-up the fill valves stay shut until RESET, which is the safe behaviour but goes in the demo setup checklist.
+- [x] Is the legacy Water Pi (172.16.3.50) still around and working? **No spare.** The other Pi on the board controls the building lights. Plan on a new Pi 4 for OpenPLC: the build is about **$366**, not $306.
 - [ ] Is ASA filament on hand for the valve-house covers, and PETG or ASA for the towers and RTU boxes?
+- [ ] **New:** the board's building lights already run from that Pi. The water design adds service-light LEDs to the same buildings, fed from the tank RTU boxes. Decide whether they share the buildings, use separate LEDs, or the lights Pi follows a "sector supplied" signal instead.
+- [ ] **New, if normally open supply valves are chosen** (Water System v0.5, decision 6): the supply relay, PLC and RTU logic, tag map and simulator invert for XV-x02, and the service-light rung (which keys off "supply valve powered") needs redrawing.

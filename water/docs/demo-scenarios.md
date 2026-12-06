@@ -287,9 +287,9 @@ Z2 and Z3 go in one script file, so Z3 can use the hmi constant from the module.
 
 ## Open questions
 
-- [ ] Confirm the HMI and vendor-host IPs (TAG\_MAP.md marks 172.16.3.20 and 10.99.0.50 as guesses).
+- [ ] Confirm the HMI and vendor-host IPs (TAG\_MAP.md marks 172.16.3.20 and 10.99.0.50 as guesses). `network/docs/ip-plan-v0.1.md` (pull request #2) adopts both; they are settled once it merges.
 - [ ] Vendor host: a separate device, or a VM on the presenter laptop?
 - [ ] Run scenarios 2 and 3 as one continuous attack, or reset between them?
 - [ ] Running order: 1-2-3-4-5 with a re-stage before recovery, or 1-4-2-3-5?
 - [ ] Does the OpenPLC program expose a config/program hash the "Restore known-good" step can show? The controller thread is building this.
-- [ ] Audience and time slot: is about 20 minutes right, and is this for CPT 174 classmates or a general audience?
+- [x] Audience and time slot: is about 20 minutes right, and is this for CPT 174 classmates or a general audience? **About 20 minutes is right. Both: CPT 174 classmates, and possibly a general audience** (Kris, 6 Dec 2026). Keep the talk understandable without OT background, with the technical detail (Modbus function codes, Zeek and Suricata rules) as optional asides.

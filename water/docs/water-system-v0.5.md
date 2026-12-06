@@ -73,7 +73,7 @@ Placement image: `water/docs/water-system-v0.3-placement.png` in the repo (also 
 
 | Item | Where (scan coordinates) | Footprint | Height | Notes |
 |---|---|---|---|---|
-| T-100 main reservoir + P-101 pump | Table beside the back-left corner, X −47 to −17, Z 40 to 80 | 30 × 40 cm | 10 cm tub | **GUESS:** this table space is free |
+| T-100 main reservoir + P-101 pump | Table beside the back-left corner, X −47 to −17, Z 40 to 80 | 30 × 40 cm | 10 cm tub | Confirmed free by Kris (6 Dec 2026), with the pump-station box beside it |
 | RTU-100 + 12 V supply | Own shelf beside the reservoir, never over it | – | – | Pump station |
 | T-200 Tank A, Sector A (west half) | Infield west, X 6 to 21, Z 13 to 29, between the left curve and B1/B4 | 15 × 16 cm stand | Tank floor 8 cm above the board, top about 25 cm | Elevated tank |
 | T-300 Tank B, Sector B (east half) | Infield east, X 104 to 119, Z 13 to 29, between B2/B8 and the right curve | 15 × 16 cm stand | As Tank A | Elevated tank |
@@ -292,7 +292,7 @@ Totals: 3 ultrasonic sensors, 5 floats, 4 solenoid valves (about 1.1 A each), 1 
 
 ## Network (proposal, aligned with the legacy plan)
 
-**GUESS:** reuse the legacy water VLAN 30 (172.16.3.0/24, gateway .1).
+**Decided (6 Dec 2026):** water VLAN 30, `172.16.3.0/24`, gateway .1. See `network/docs/ip-plan-v0.1.md`.
 
 | Device | Address |
 |---|---|
@@ -302,7 +302,7 @@ Totals: 3 ultrasonic sensors, 5 floats, 4 solenoid valves (about 1.1 A each), 1 
 | RTU-300 (Tank B) | 172.16.3.53 |
 | HMI | On ICS VLAN 50 (172.16.0.0/24) |
 
-This conflicts with the 192.168.50.x draft in the scenario script, so record the choice in the repo's `network/` folder.
+The scenario script now uses these addresses too, and the choice is recorded in `network/` (pull request #2).
 
 ## Parts change vs the wiring plan v1 (rough, prices not checked)
 
@@ -340,9 +340,17 @@ Ways to cut cost:
 
 ## Decisions for Greg
 
-1. **Under the board:** answered: it is open underneath and lifts at the front on a hinge. The front lifts about 76 cm (about 47 degrees). Still to measure: board thickness and the space below it.
+Answers from Kris on 6 Dec 2026 are recorded here ahead of the living doc. "Proposed" means Kris's
+proposal, still for Greg to agree.
+
+1. **Under the board:** answered: it is open underneath and lifts at the front on a hinge. The front lifts about 76 cm (about 47 degrees). The space underneath already carries the board's cable runs and stores loose items when the board moves (spare railroad cars and the like), so RTU boxes, tubing and drip loops must leave that storage space usable and keep water away from it. Still to measure: board thickness.
 2. **Railroad scale:** answered: 1:67, so the bridge needs at least 11 cm above the railhead. Still to measure: the tallest car.
 3. **Sectors:** is the west/east split right (west: B1, B4, B7; east: B2, B3, B5, B6, B8), and which sector fills first?
-4. **Reservoir footprint:** is there room for 30 × 40 cm on the table at the back-left?
-5. **Network:** legacy 172.16.3.0/24 or the 192.168.50.x draft?
-6. **Sector supply valves:** the same NC valves (recommended for budget and spares), or pricier normally open valves for realistic fail-open behaviour?
+4. **Reservoir footprint:** answered: yes. The back-left corner is the back of the board, and the front faces the audience. The 30 × 40 cm space there takes the reservoir and the pump-station box beside it. The salvaged Pi touchscreen sits at the front-right corner, facing the audience.
+5. **Network:** answered: `172.16.3.0/24` (VLAN 30), as the scenario script and `water/plc/TAG_MAP.md` already use. See `network/docs/ip-plan-v0.1.md` (pull request #2).
+6. **Sector supply valves:** proposed: **normally open** valves, for realistic fail-open behaviour. Consequences to work through before buying:
+   - Energized now means **closed**, so the supply relay, the PLC and RTU logic, `TAG_MAP.md` and the simulator invert for XV-202 and XV-302.
+   - The service-light circuit uses "supply valve powered" to mean "sector supplied". With NO valves that signal inverts, so the light rung needs redrawing.
+   - On power loss or a crashed RTU, both sectors keep draining instead of being cut off: that is the realistic behaviour the scenario wants.
+   - The coils are de-energized for most of the demo, which removes most of the valve-house heat concern (review H4).
+   - Zero-pressure NO valves cost more (for example Tameson ST-DB, brass). Price two before deciding.
