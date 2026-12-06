@@ -8,7 +8,7 @@ def dim(a,p0,p1,txt,off=(0,0),fs=7.5,rot=0):
 ax.set_aspect('equal'); ax.axis('off')
 # board: x right, y = distance from BACK (hinge) edge toward FRONT
 ax.add_patch(Rectangle((0,0),153,104,fc='#e3f0d8',ec='k',lw=1.5))
-ax.text(76.5,-3,'BACK EDGE (hinge line)',ha='center',fontsize=8,weight='bold'); ax.text(76.5,108,'FRONT EDGE (lifts ~76 cm)',ha='center',fontsize=8,weight='bold')
+ax.text(76.5,-3,'BACK EDGE (hinge line)',ha='center',fontsize=8,weight='bold'); ax.text(76.5,107.5,'FRONT EDGE (lifts ~76 cm)',ha='center',fontsize=8,weight='bold')
 # track stadium centerline
 t=np.linspace(np.pi/2,3*np.pi/2,60)
 L=np.concatenate([np.c_[49+41*np.cos(t),54+41*np.sin(t)],np.c_[101-41*np.cos(t),54-41*np.sin(t)]]); L=np.vstack([L,L[:1]])
@@ -20,7 +20,10 @@ ax.plot([76.5,76.5],[66,88],c='gray',ls=':',lw=1)
 # towers + valve houses
 for (cx,cy,tag,vh) in [(28.5,54,'T-200\nTower A',(26,40)),(126.5,54,'T-300\nTower B',(124,40))]:
     ax.add_patch(Circle((cx,cy),6.25,fc='#cfe6f7',ec='k',lw=1.2)); ax.text(cx,cy,tag,ha='center',va='center',fontsize=7.5,weight='bold')
-    ax.add_patch(Rectangle((vh[0]-5,vh[1]-4),10,8,fc='w',ec='k')); ax.text(vh[0],vh[1],'VH',ha='center',va='center',fontsize=7)
+    ax.add_patch(Rectangle((vh[0]-5,vh[1]-4),10,8,fc='w',ec='k')); ax.text(vh[0],vh[1],'VH+TF',ha='center',va='center',fontsize=6.5)
+    ax.add_patch(Rectangle((cx-7.5,76),15,10,fc='none',ec='#c00',ls='--',lw=1.2))
+    ax.text(cx,81,'RTU box\nunder board',ha='center',va='center',fontsize=6.5,color='#c00')
+    dim(ax,(cx+9,cy),(cx+9,76),'22',rot=90,fs=6.5,off=(1.8,0))
     ax.plot([vh[0]+2,cx],[vh[1]+4,cy-8],c='navy',lw=1.2); ax.plot([vh[0]-2,cx-3],[vh[1]+4,cy-7.4],c='teal',lw=1.2)
 dim(ax,(0,54),(22.25,54),'22',fs=7); dim(ax,(132.75,54),(153,54),'20',fs=7)
 dim(ax,(16,0),(16,47.75),'48 to tower edge',rot=90,fs=7,off=(-2.5,0))
@@ -40,8 +43,10 @@ ax.add_patch(Rectangle((3,-1.5),6,3,fc='teal',ec='k')); ax.text(10,-6.5,'30 mm h
 # off-board reservoir
 ax.add_patch(Rectangle((-44,-34),40,30,fc='#cfe6f7',ec='k',lw=1.2)); ax.text(-24,-19,'T-100 reservoir\n40 x 30 x 10 tub\non table, lidded',ha='center',va='center',fontsize=7.5,weight='bold')
 ax.add_patch(Rectangle((-20,-12),10,7,fc='#ddd',ec='k')); ax.text(-15,-8.5,'pump\nstand',fontsize=6,ha='center',va='center')
+ax.add_patch(Rectangle((2,-34),20,15,fc='#f3e1e1',ec='#c00')); ax.text(12,-26.5,'pump station box\non shelf BESIDE\nthe tub, not over it',ha='center',va='center',fontsize=6.5)
+ax.text(76.5,112.5,'Dashed red: tank RTU boxes under the plywood, >= 20 cm from tower, valve-house and sleeve holes, front side. VH+TF: vented valve cover over a drip tray with a float in the K1 chain.',ha='center',fontsize=6.5,color='#c00')
 dim(ax,(0,-40),(153,-40),'board 153 (scan)'); dim(ax,(160,0),(160,104),'104',rot=90,off=(3,0))
-ax.set_xlim(-50,170); ax.set_ylim(112,-46)
+ax.set_xlim(-50,170); ax.set_ylim(116,-46)
 ax.set_title('Plan (cm), board-local: x from left edge, y from back edge.  Scan conversion: x = X + 15, y = 75 - Z',fontsize=10,weight='bold')
 # ---------- side elevation (cm), schematic along the water path
 ae.set_aspect('equal'); ae.axis('off')
@@ -64,6 +69,7 @@ for xt,tag in [(30,'Tower A'),(128,'Tower B')]:
     ae.fill([xt-6.25,xt+6.25,xt+0.8,xt-0.8],[43.2,43.2,47,47],fc='#bbb',ec='k'); ae.add_patch(Rectangle((xt-0.8,47),1.6,0.8,fc='#999',ec='k'))
     ae.text(xt,36,tag,ha='center',fontsize=7.5,weight='bold')
     ae.add_patch(Rectangle((xt-17,19.7),10,7,fc='w',ec='k')); ae.text(xt-12,23,'VH',ha='center',fontsize=6.5)
+    ae.add_patch(Rectangle((xt+8,11.8),14,6,fc='none',ec='#c00',ls='--')); ae.text(xt+15,14.8,'RTU box',ha='center',fontsize=6,color='#c00')
 ae.text(136.5,47.8,'top ~47.8',fontsize=7); ae.text(136.5,28.2,'jar floor 28.4',fontsize=7); ae.text(136.5,38.4,'fill stop 38.4',fontsize=7)
 # fill main
 ae.plot([-42,-42,4,12,22,22,30,30],[3,28,30,32.6,32.6,45,45,41.6],c='navy',lw=1.6)
