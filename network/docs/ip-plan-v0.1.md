@@ -28,7 +28,7 @@ These match `water/plc/TAG_MAP.md` and the scenario script.
 |---|---|
 | 172.16.3.1 | Gateway on the router (also where the vendor rule lives) |
 | 172.16.3.20 | HMI: presenter laptop running `hmi.py` (**GUESS** in the water docs; this plan adopts it) |
-| 172.16.3.21 | Optional touchscreen operator panel (salvaged Pi and 7 in screen), kiosk browser on the HMI |
+| 172.16.3.21 | Optional touchscreen operator panel: the salvaged Pi and 7 in screen at the board's front-right corner, facing the audience, with a kiosk browser on the HMI (proposed by Kris, 6 Dec 2026; Pi model still to check, a Pi 2 or 3 is enough for a kiosk) |
 | 172.16.3.50 | OpenPLC controller (Pi) |
 | 172.16.3.51 to .53 | RTU-100, RTU-200, RTU-300 (ESP32) |
 | none | Monitoring sensor (Zeek and Suricata VM) on the switch mirror port, no IP |
