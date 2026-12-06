@@ -28,7 +28,7 @@ These match `water/plc/TAG_MAP.md` and the scenario script.
 |---|---|
 | 172.16.3.1 | Gateway on the router (also where the vendor rule lives) |
 | 172.16.3.20 | HMI running `hmi.py`: a VM on the Proxmox host (see Hypervisor below), or the presenter laptop if there is no hypervisor (**GUESS** in the water docs; this plan adopts it) |
-| 172.16.3.21 | Optional touchscreen operator panel: the salvaged Pi and 7 in screen at the board's front-right corner, facing the audience, with a kiosk browser on the HMI (proposed by Kris, 6 Dec 2026; Pi model still to check, a Pi 2 or 3 is enough for a kiosk) |
+| 172.16.3.21 | Optional touchscreen operator panel: the salvaged Pi and 7 in screen at the board's front-right corner, facing the audience, with a kiosk browser on the HMI (proposed 6 Dec 2026; Pi model still to check, a Pi 2 or 3 is enough for a kiosk) |
 | 172.16.3.50 | OpenPLC controller (Pi) |
 | 172.16.3.51 to .53 | RTU-100, RTU-200, RTU-300 (ESP32) |
 | none | Monitoring sensor (Zeek and Suricata VM) on the switch mirror port, no IP on this subnet |
@@ -58,7 +58,7 @@ These match `water/plc/TAG_MAP.md` and the scenario script.
 
 ### Equipment for v1
 
-On hand from the legacy diorama (Kris, 6 Dec 2026): **one Ubiquiti switch and two Ubiquiti
+On hand from the legacy diorama (confirmed 6 Dec 2026): **one Ubiquiti switch and two Ubiquiti
 EdgeRouter X**. That covers the router and switch, so the concept's travel router and 8-port switch
 (about $60) don't need buying.
 
@@ -66,12 +66,12 @@ EdgeRouter X**. That covers the router and switch, so the concept's travel route
 |---|---|---|
 | EdgeRouter X #1 | OT gateway `172.16.3.1` and firewall, VLAN 30, vendor rule | EdgeOS does VLANs and firewall rules. Its uplink port goes to the vendor side |
 | EdgeRouter X #2 | "Vendor site" router for `10.99.0.0/24`, in front of the vendor host | Makes scenarios 2 and 3 a real remote connection crossing a router, not a laptop on the same wire. A spare if not needed |
-| Ubiquiti switch | Access switch for VLAN 30, mirror port to the monitoring sensor | **Model still to confirm**: port count and port mirroring decide whether the RTUs can be wired |
+| Ubiquiti switch | Access switch for VLAN 30, mirror port to the monitoring sensor | **Model still to confirm**: port count, port mirroring and 802.1Q trunks |
 
 - Port count with the hypervisor: EdgeRouter X #1, EdgeRouter X #2, the OpenPLC Pi, the Proxmox
-  trunk and the mirror port take 5; the kiosk panel takes 1 if wired, and wired RTUs take 3 more, so
-  up to 9. Wi-Fi RTUs need an access point bridged onto VLAN 30, so the mirror port still sees their
-  traffic.
+  trunk and the mirror port take 5, the RTUs' Wi-Fi access point takes 1 and the kiosk panel takes 1 if wired, so up to 7.
+  The RTUs are on Wi-Fi (decided 6 Dec 2026): their access point is bridged onto VLAN 30, so the
+  mirror port still sees their traffic. Wired RTUs would take 3 more ports.
 - **Before reusing the legacy units, back up their configs**, then copy only the VLAN numbers and
   subnets into this file: they should settle the **GUESS** rows below. Don't commit the config files,
   since they hold the old admin passwords and keys. Then factory-reset each unit and set new
@@ -101,7 +101,7 @@ Stays on real hardware: the ESP32 RTUs with their relays, floats and hard-wired 
 safety layer must not depend on a laptop), both EdgeRouter X, the switch and the kiosk panel.
 
 **OpenPLC: a Pi, recommended, or a VM.** In a VM it saves the new Pi 4 (the water build drops from
-about $366 to about $306), and the loss-of-supervision demo still works because closing the HMI VM
+about $388 to about $328), and the loss-of-supervision demo still works because closing the HMI VM
 leaves the PLC VM running. On its own Pi it is a real box the audience can point at, and the water
 station keeps running when the hypervisor reboots or another project overloads it. This plan keeps
 `172.16.3.50` on a Pi; a VM would take the same address.
@@ -160,13 +160,13 @@ water docs.
 The legacy CyberRange PDF probably settles the **GUESS** rows. It holds lab credentials, so don't
 commit it; copy only addresses and VLAN numbers into this file.
 
-## Open questions
+## Open items
 
-- [ ] Wired or Wi-Fi RTUs (also open in the water wiring plan)?
+- [x] ~~Wired or Wi-Fi RTUs?~~ Wi-Fi, with their own access point on VLAN 30 (settled 6 Dec 2026).
 - [x] ~~Is the legacy pfSense box or Ubiquiti switch still around?~~ The Ubiquiti switch and two
       EdgeRouter X are (6 Dec 2026). The pfSense box isn't needed for v1.
 - [ ] Which Ubiquiti switch model is it, and does it support port mirroring and 802.1Q VLAN trunks?
-      With the hypervisor it needs up to 9 ports.
+      With the hypervisor it needs up to 7 ports.
 - [ ] Hypervisor: agreed by the group? Which machine (a laptop with 32 GB and two wired ports, or a
       mini PC)?
 - [ ] OpenPLC on its own Pi (recommended) or in a VM?

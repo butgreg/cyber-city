@@ -118,7 +118,7 @@ a demo the way the 2018 card was.
 | 2-channel relay board, HIGH trigger | 1 | $4 |
 | Key switch, 2 position | 1 | $6 |
 | Fuse holders, wire, 12 V to 5 V buck | 1 lot | $8 |
-| Printed siren poles and console box | | $0, filament on hand (**GUESS**) |
+| Printed siren poles and console box | | $0 if the water station's ASA spool has enough left (**GUESS**), otherwise about $22 for a second spool |
 | **Total** | | **about $43** |
 
 12 V comes from its own fused branch, not from the water station's supply.
@@ -140,7 +140,7 @@ a demo the way the 2018 card was.
 4. Wire one siren tower on the bench, then the second, then the board.
 5. Scenarios E1 and E2, then E3 and E4 with their reset script.
 
-## Questions for Greg
+## Open items
 
 - [ ] Is the emergency sector wanted for the same event as water, or later?
 - [ ] One siren per water sector, or a single siren for the whole town?
