@@ -40,11 +40,15 @@ y2=yl+LID
 ax.add_patch(Polygon([(-RB,y2),(RB,y2),(8,y2+CONE),(-8,y2+CONE)],fc='#bbb',ec='k',alpha=0.85))
 ax.add_patch(Rectangle((-8,y2+CONE),16,8,fc='#999',ec='k')); ax.text(12,y2+CONE+4,'screened vent cap',fontsize=6.8,va='center')
 ax.text(22,y2+12,'lift-off roof (covers lid and float wires)',fontsize=6.3)
+# float cable: lid notch -> down inside shell -> 6 mm channel in rear leg -> sealed hole in plywood
+ax.plot([30,R_SH-2,R_SH-2,R_SH-6,R_SH-6],[yl+LID+3,yl+LID+3,y0+PL,y0,-19],c='darkorange',lw=1.8,ls='--')
+ax.text(R_SH+30,-8,'float cable (8-core) in 6 mm leg channel, rear leg,\nsealed grommet through plywood to RTU box',fontsize=6.2,color='darkorange',ha='left')
+ax.text(R_SH+30,yl+LID+24,'cable notch in lid/roof seat',fontsize=6.2,color='darkorange')
 top=y2+CONE+8
 dim(ax,(-85,0),(-85,LEG),'80',off=(-6,0),rot=90); dim(ax,(-85,y0+PL),(-85,yl+LID),'jar ~150 with lid',off=(-6,0),rot=90); dim(ax,(-85,y2),(-85,y2+CONE),'38',off=(-6,0),rot=90)
 dim(ax,(-97,0),(-97,top),'overall about %d mm above board'%round(top),off=(-6,0),rot=90)
-dim(ax,(-RB,top+12),(RB,top+12),'roof 125'); dim(ax,(-R_SH,-28),(R_SH,-28),'shell OD 110')
-ax.set_xlim(-115,190); ax.set_ylim(-40,top+25)
+dim(ax,(-RB,top+12),(RB,top+12),'roof 125'); dim(ax,(-R_SH,-34),(R_SH,-34),'shell OD 110')
+ax.set_xlim(-115,190); ax.set_ylim(-46,top+25)
 ax.set_title('T-200 / T-300 tower around a screw-lid jar, section (mm)',fontsize=11,weight='bold')
 # ---------- plan of the lid and floor plate
 ap.add_patch(Circle((0,0),62.5,fc='none',ec='k',ls='--')); ap.add_patch(Circle((0,0),55,fc='#ddd',ec='k')); ap.add_patch(Circle((0,0),52,fc='#4a90d9',ec='k',alpha=0.35))
@@ -53,6 +57,7 @@ for (x,y,t) in [(-26,0,'LSL\nx01'),(0,26,'LSL\nx02'),(26,0,'LSH\nx01'),(0,-26,'L
 ap.add_patch(Circle((0,0),4,fc='navy')); ap.add_patch(Circle((20,22),3,fc='w',ec='k')); ap.text(25,28,'vent',fontsize=6)
 ap.text(0,-74,'Lid: 4 float holes (~10 mm),\ninlet (center), screened vent',fontsize=6.5,ha='center')
 for x,y in [(-49,-49),(49,-49),(-49,49),(49,49)]: ap.add_patch(Rectangle((x-6,y-6),12,12,fc='#999',ec='k'))
+ap.add_patch(Rectangle((46,-52),3,6,fc='darkorange',ec='none')); ap.text(57,-49,'cable\nchannel\n(rear leg)',fontsize=5.8,color='darkorange',va='center')
 ap.add_patch(Circle((-25,-97),5,fc='teal',ec='k')); ap.add_patch(Circle((30,-97),5,fc='purple',ec='k'))
 ap.text(0,-112,'Jar bottom / floor plate: outlet (teal) and overflow (purple)\nbulkheads ~55 mm apart, 16 mm holes',fontsize=6.5,ha='center')
 dim(ap,(-62.5,72),(62.5,72),'roof 125 = footprint',fs=7)
