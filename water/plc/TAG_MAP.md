@@ -4,7 +4,10 @@ This file is the single source of truth for addresses. The program is
 `water_station.st`, the RTU polling config is `modbus_master.json`, and the Python
 names are in `../software/tags.py`. If they ever disagree, fix them to match this file.
 
-Last change: 2026-12-06. v0.5 screw-lid jar towers: float heights and jar area became
+Last change: 2026-12-06, hardware damage-review fixes: leak trips (fill timeout %MW31, flow
+mismatch and LSL-100 now stop the pump), K1-chain trip latched until RESET or HOA to OFF,
+MANUAL fill ends at the fill-stop float, setpoint floors, SAFE_TO_LIFT (HR 26), K-FD moved
+into the common pump feed. Before that, v0.5 screw-lid jar towers: float heights and jar area became
 settings (%MW26-30). Before that: float-only tower level (Greg), LT-100 and the pump bypass dropped,
 FD and LSL-100 added to RTU-100, K-HAND fill path, Greg's scenario 3 picks (beacon, ACK,
 vendor test).
@@ -50,7 +53,7 @@ input register n = %IW n, holding register n = %QW n for n < 1024 and %MW(n-1024
 So the RTU mirrors are readable at coils 800-817 and discrete inputs 800-821, input
 registers 100-101, 110, 120.
 
-### Status, holding registers 0-25 (%QW0-25, written by the PLC every scan)
+### Status, holding registers 0-26 (%QW0-26, written by the PLC every scan)
 
 | HR | Name | Meaning |
 |---|---|---|
@@ -76,6 +79,7 @@ registers 100-101, 110, 120.
 | 23 | FLOAT_FAULT | bit 0 Tank A floats disagree, bit 1 Tank B |
 | 24 | FILL_TIME_S | seconds on the current fill |
 | 25 | FLOATS | HMI-facing tower inputs, frozen by VENDOR_TEST. Tank A bits 0-5, Tank B bits 8-13, in RTU DI order |
+| 26 | SAFE_TO_LIFT | 1 = all RTUs talking, pump stopped, both fill valves unpowered and both towers below their low float (LSL-x01 dry) |
 
 ### Requests and settings, holding registers 1024-1063 (%MW0-39, written by the HMI)
 
@@ -84,20 +88,20 @@ registers 100-101, 110, 120.
 | 1024 | 0 | HMI_HEARTBEAT | any changing count; stale for 5 s = HMI lost | |
 | 1025 | 1 | MODE_REQUEST | 0 OFF, 1 AUTO, 2 MANUAL | 1 |
 | 1026 | 2 | MANUAL_PUMP | 0/1, MANUAL only | 0 |
-| 1027 | 3 | MANUAL_FILL_A | 0/1, MANUAL only | 0 |
-| 1028 | 4 | MANUAL_FILL_B | 0/1, MANUAL only | 0 |
+| 1027 | 3 | MANUAL_FILL_A | 0/1, MANUAL only. The PLC clears it when the tower's fill-stop float is wet | 0 |
+| 1028 | 4 | MANUAL_FILL_B | 0/1, MANUAL only. Cleared the same way | 0 |
 | 1029 | 5 | ACK | write 1; the PLC clears it. Silences the horn only | |
-| 1030 | 6 | RESET | write 1; clears latched trips and float/flow faults | |
+| 1030 | 6 | RESET | write 1; clears latched trips and float/flow faults. Turning HOA to OFF does the same locally | |
 | 1031 | 7 | FILL_ENABLE_A | 0/1 | 1 |
 | 1032 | 8 | FILL_ENABLE_B | 0/1 | 1 |
 | 1033 | 9 | PRIORITY | 1 Tank A first, 2 Tank B first | 2 |
 | 1034 | 10 | VENDOR_TEST | **deliberate weakness** for scenario 3: 1 Tank A, 2 Tank B | 0 |
 | 1035 | 11 | SUPPLY_A | sector supply valve XV-202 0/1 | 1 |
 | 1036 | 12 | SUPPLY_B | XV-302 0/1 | 1 |
-| 1044 | 20 | MIN_RUN_S | 0-600 | 10 |
-| 1045 | 21 | MIN_OFF_S | 0-600 | 10 |
+| 1044 | 20 | MIN_RUN_S | 5-600 | 10 |
+| 1045 | 21 | MIN_OFF_S | 5-600 | 10 |
 | 1046 | 22 | MAX_FILL_S | 30-1800: swap towers after this if the other is waiting | 180 |
-| 1047 | 23 | NO_FLOW | 0-1500 mL/min the pump must reach within 2 s | 400 |
+| 1047 | 23 | NO_FLOW | 100-1500 mL/min the pump must reach within 2 s. Set to about 60 % of the measured fill flow | 400 |
 | 1048 | 24 | SHARE_S | 0-1800: the waiting tower below fill start this long, fill both | 60 |
 | 1049 | 25 | LOW_S | 10-1800: LOW alarm after this long below fill start while calling | 90 |
 | 1050 | 26 | LSL_MM | low float height, mm above the jar floor | 15 |
@@ -105,11 +109,12 @@ registers 100-101, 110, 120.
 | 1052 | 28 | STOP_MM | fill-stop float height | 100 |
 | 1053 | 29 | HH_MM | high-high float height | 115 |
 | 1054 | 30 | ML_PER_MM_X100 | jar area, mL per mm x 100 (95 mm ID jar = 710) | 710 |
+| 1055 | 31 | FILL_TIMEOUT_S | 30-900: a tower filling with no float change this long trips the pump (leak). Set to about twice the slowest band at the measured flow | 120 |
 | 1063 | 39 | INIT_MARK | 12345 once defaults are loaded | |
 
 The floats themselves start and stop the fill, so the heights in HR 1050-1054 do not change
 control. They feed the stored-volume, demand and time-to-empty estimates, the flow-mismatch
-limit (twice the biggest band), and the HMI drawing. The v0.5 values are GUESSES until Greg
+limit (1.5 x the biggest band), and the HMI drawing. The v0.5 values are GUESSES until Greg
 measures his jar; put the measured numbers there. They must rise in order (LSL < start < stop < HH).
 
 **Write rules.** The PLC cannot refuse a Modbus write, so it puts refused values back on the
@@ -130,14 +135,16 @@ Tank (ALARMS1, Tank A bits 0-7, Tank B bits 8-15):
 | 3 | HIGH-HIGH | LSHH-x01 tripped, fill valve cut in hardware |
 | 4 | FLOATS DISAGREE | a float wet above a dry one for 3 s, or LSHH made with LSH dry for 0.5 s. Latched until RESET |
 | 5 | COMMS | tank RTU heartbeat stale for 3 s |
-| 6 | FLOW MISMATCH | more than twice the biggest band (about 780 mL for the v0.5 jar) delivered to one tower with no float changing. Latched |
+| 6 | FLOW MISMATCH / NO PROGRESS | delivered flow less the sector's demand exceeds 1.5 x the biggest band (about 585 mL for the v0.5 jar) with no float changing, or the tower filled for FILL_TIMEOUT_S with no float changing. Latched, and trips the pump (station bits 11, 12) |
 | 7 | VALVE | fill valve power does not match the command for 3 s (not in HAND) |
 
 Station (ALARMS2): 0 reservoir LOW (LSL-100 dry, water missing from the loop), 1 reservoir
 LOW-LOW (LSLL-100, pump blocked in hardware), 2 reservoir float fault (LSLL dry, LSL wet),
 3 spare, 4 E-stop pressed or board up, 5 pump failed to start (3 s), 6 no flow within 2 s,
 7 pump running with no fill valve powered (FD, 2 s), 8 pump running without a command,
-9 RTU-100 comms, 10 HMI comms.
+9 RTU-100 comms, 10 HMI comms, 11 leak trip: fill timeout, 12 leak trip: flow mismatch,
+13 pump trip: reservoir LSL-100 dry for 3 s, 14 K1 chain dropped (E-stop, board up or LSLL):
+the pump stays off until RESET or HOA to OFF. Bits 5-7 and 11-14 are latched pump trips.
 
 Interlocks (INTERLOCKS): 0 K1 chain open, 1 reservoir LOW-LOW, 2 pump tripped (RESET needed),
 3 no fill valve proven open, 4 min-off timer, 5 no RTU-100 comms, 6 HOA not in AUTO.
@@ -154,6 +161,11 @@ the HMI's horn indicator) is on while an alarm is unacknowledged.
   then start the pump. Stop: pump off, then close the valve 1 s later. Switching towers opens
   the new valve before closing the old one.
 - No bypass: the pump trips if FT-101 is under NO_FLOW for 2 s, and if FD drops for 2 s.
-- HAND is hard-wired: K1 runs the pump and K-HAND opens both fill valves, downstream of the
-  LSHH relays. K-FD (driven by FD) sits in the HAND leg, so in HAND the pump stops as soon as
-  no fill valve has power. The PLC stands back and does not trip on "no valve" in HAND.
+- HAND is hard-wired and hold-to-run (the HOA HAND position springs back to OFF): K1 runs
+  the pump and K-HAND opens both fill valves, downstream of the LSHH relays. K-FD (driven by
+  FD) sits in the common pump feed ahead of the HOA, so in HAND and AUTO the pump can only run
+  while some fill valve has power. The PLC stands back and does not trip on "no valve" in HAND.
+- Leaks stop the pump (damage review C1): a fill with no float change for FILL_TIMEOUT_S, a
+  flow mismatch, or LSL-100 dry for 3 s each trip the pump until RESET or HOA to OFF.
+- After the K1 chain drops (E-stop, board up, LSLL) AUTO does not restart the pump on its own.
+- MANUAL fills a tower only up to its fill-stop float, then clears that MANUAL_FILL request.

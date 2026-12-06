@@ -44,6 +44,8 @@ TOTAL_WATER_ML = 8900.0         # in the loop (no line hold-up modelled)
 PUMP_DRY_MM = 25.0              # below this the pump sucks air
 DEMAND_REF_MM = 70.0            # needle valves set at this level
 FLOAT_HYST_MM = 1.0
+OVERFLOW_ML_MIN = 1500.0        # GUESS: 3/8 in bulkhead and 1/2 in OD overflow tube (prove it on the bench)
+TANK_LID_MM = 140               # jar inside height: above this, water leaves through the lid holes
 
 
 class World:
@@ -60,8 +62,8 @@ class World:
     OFFLINE = 9         # bitmask: 1 RTU-100, 2 RTU-200, 4 RTU-300 stop answering
     STOP_STUCK_DRY = 10  # bitmask: 2 LSH-201, 4 LSH-301 fill-stop float stuck dry
     STOP_STUCK_WET = 11  # bitmask: 2 LSH-201, 4 LSH-301 fill-stop float stuck wet
-    SPARE_12 = 12
-    SPARE_13 = 13
+    FILL_LEAK = 12      # bitmask: 2 Tank A, 4 Tank B fill tube off at the valve house (water spills)
+    PUMP_WELDED = 13    # 1 = RTU-100 relay CH1 welded closed (pump commanded on whatever the PLC says)
     FILL_STUCK = 14     # bitmask: 2 XV-201, 4 XV-301 will not open
     LSHH_STUCK = 15     # bitmask: 2 LSHH-201, 4 LSHH-301 stuck dry (backstop fails)
     N_HR = 16
@@ -71,7 +73,8 @@ class World:
     TRUE_RES = 2
     OVERFLOWED_ML = 3   # total that has gone down an overflow
     TOTAL_ML = 4
-    N_IR = 5
+    SPILLED_ML = 5      # water that left the loop onto the board (fill leak, jar over the lid)
+    N_IR = 6
 
 
 class Rtu:
@@ -103,6 +106,7 @@ class Plant:
         self.b = 70.0
         self.res = (TOTAL_WATER_ML - (self.a + self.b) * TANK_ML_PER_MM) / RES_ML_PER_MM
         self.overflowed = 0.0
+        self.spilled = 0.0
         self.lshh_ok = {200: True, 300: True}
         self.lsll_wet = True
         self.lsl_wet = True
@@ -124,6 +128,7 @@ class Plant:
         self.a = self.b = 70.0
         self.res = (TOTAL_WATER_ML - (self.a + self.b) * TANK_ML_PER_MM) / RES_ML_PER_MM
         self.overflowed = 0.0
+        self.spilled = 0.0
 
     def float_wet(self, key, level: float, at_mm: float) -> bool:
         """Float switch with 1 mm hysteresis."""
@@ -156,7 +161,7 @@ class Plant:
             self.lshh_ok[site] = healthy or bool(stuck)
 
         # ---- RTU outputs (with RTU failsafe)
-        pump_coil = r100.image.co[R100CO.P101_RUN] and not r100.watchdog(now)
+        pump_coil = (r100.image.co[R100CO.P101_RUN] and not r100.watchdog(now)) or bool(w[World.PUMP_WELDED])
         hoa = w[World.HOA]
         self.pump_running = k1 and not w[World.PUMP_FAIL] and (hoa == 1 or (hoa == 2 and pump_coil))
         fill = {}
@@ -171,8 +176,9 @@ class Plant:
             if hoa == 1 and k1:
                 fill[site] = self.lshh_ok[site] and not stuck    # K-HAND opens it in hardware
             fill[site + 1] = (rtu.image.co[TankCO.FILL_OPEN] or (hoa == 1 and k1)) and self.lshh_ok[site]
-        # K-FD: in HAND the pump only runs while a fill valve has power (no dead-heading)
-        if hoa == 1 and not (fill[201] or fill[301]):
+        # K-FD sits in the common feed (damage review H7): in HAND and AUTO the pump only
+        # runs while a fill valve has power, so it can never dead-head
+        if not (fill[201] or fill[301]):
             self.pump_running = False
 
         # ---- hydraulics
@@ -182,22 +188,39 @@ class Plant:
             to_a, to_b = delivered * SPLIT_A, delivered * (1 - SPLIT_A)
         else:
             to_a, to_b = (delivered, 0.0) if fill[200] else (0.0, delivered)
+        k = dt / 60.0
+        leak = w[World.FILL_LEAK]
+        if leak & 2:
+            self.spilled += to_a * k
+        if leak & 4:
+            self.spilled += to_b * k
+        # water that spills off a broken fill line leaves the reservoir but never reaches the jar
+        res_spill = (to_a if leak & 2 else 0.0) + (to_b if leak & 4 else 0.0)
+        if leak & 2:
+            to_a = 0.0
+        if leak & 4:
+            to_b = 0.0
         self.flow = delivered
         dem_a = w[World.DEMAND_A] * math.sqrt(max(self.a, 0) / DEMAND_REF_MM) if supply[200] else 0.0
         dem_b = w[World.DEMAND_B] * math.sqrt(max(self.b, 0) / DEMAND_REF_MM) if supply[300] else 0.0
-        k = dt / 60.0
         da = min(dem_a * k, self.a * TANK_ML_PER_MM)
         db = min(dem_b * k, self.b * TANK_ML_PER_MM)
         a_ml = self.a * TANK_ML_PER_MM + to_a * k - da
         b_ml = self.b * TANK_ML_PER_MM + to_b * k - db
-        res_ml = self.res * RES_ML_PER_MM - (to_a + to_b) * k + da + db
+        res_ml = self.res * RES_ML_PER_MM - (to_a + to_b + res_spill) * k + da + db
         for name in ("a", "b"):
             ml = a_ml if name == "a" else b_ml
-            over = max(0.0, ml - TANK_OVERFLOW_MM * TANK_ML_PER_MM)
+            # the overflow standpipe passes at most OVERFLOW_ML_MIN (damage review H3);
+            # anything above the lid leaves through the lid holes onto the board
+            over = min(max(0.0, ml - TANK_OVERFLOW_MM * TANK_ML_PER_MM), OVERFLOW_ML_MIN * k)
             if over:
                 self.overflowed += over
                 res_ml += over
                 ml -= over
+            lid = max(0.0, ml - TANK_LID_MM * TANK_ML_PER_MM)
+            if lid:
+                self.spilled += lid
+                ml -= lid
             setattr(self, name, ml / TANK_ML_PER_MM)
         res_ml = max(0.0, res_ml - w[World.LEAK_ML_MIN] * k)
         self.res = res_ml / RES_ML_PER_MM
@@ -238,6 +261,7 @@ class Plant:
         wi[World.TRUE_RES] = int(self.res * 10)
         wi[World.OVERFLOWED_ML] = min(int(self.overflowed), 65535)
         wi[World.TOTAL_ML] = int(a_ml + b_ml + res_ml)
+        wi[World.SPILLED_ML] = min(int(self.spilled), 65535)
 
 
 async def physics(plant: Plant, period: float):

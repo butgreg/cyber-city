@@ -10,7 +10,7 @@
     %IX100.x %IW100-101  <- RTU-100      %QX100.x %QW100  -> RTU-100
     %IX101.x %IW110      <- RTU-200      %QX101.x %QW101  -> RTU-200
     %IX102.x %IW120      <- RTU-300      %QX102.x %QW102  -> RTU-300
-    %QW0..%QW25  status for the HMI (Modbus holding registers 0-25)
+    %QW0..%QW26  status for the HMI (Modbus holding registers 0-26)
     %MW0..%MW39  HMI requests and setpoints (Modbus holding registers 1024-1063)
 
   Task: one cyclic task, 100 ms.
@@ -61,6 +61,8 @@ FUNCTION_BLOCK SectorTank
     Enabled : BOOL;         (* operator fill enable *)
     Hand : BOOL;            (* HOA in HAND: K-HAND opens the fill valve in hardware *)
     FillingAlone : BOOL;    (* this tower is the only one filling and the pump is running *)
+    Filling : BOOL;         (* this tower's fill valve is commanded and the pump is running *)
+    FillTimeoutS : INT;     (* no float change for this long while filling: trip *)
     FlowMlMin : INT;        (* FT-101 *)
     LowDelayS : INT;
     LslMM : INT;            (* float heights, mm above the vessel floor *)
@@ -81,6 +83,8 @@ FUNCTION_BLOCK SectorTank
     Alarms : WORD;          (* bit 0 HIGH, 1 LOW, 2 EMERG, 3 HH, 4 FLOATS, 5 COMMS, 6 FLOW, 7 VALVE *)
     DemandMlMin : INT;      (* sector demand, timed between floats *)
     TteS : INT;             (* seconds to the emergency floor at that demand, 32767 = n/a *)
+    NoProgress : BOOL;      (* latched: filling with no float change for FillTimeoutS (leak trip) *)
+    LeakSuspect : BOOL;     (* latched: delivered water went missing (flow mismatch); a pump trip *)
   END_VAR
   VAR
     FloatsBad : TON;
@@ -100,6 +104,7 @@ FUNCTION_BLOCK SectorTank
     FlowMismatch : BOOL;
     Demand : REAL := 150.0; (* GUESS starting estimate, mL/min *)
     Left : REAL;
+    NoChangeS : INT;        (* seconds filling since the last float change *)
   END_VAR
   VAR CONSTANT
     MIN_MISMATCH_ML : REAL := 300.0;
@@ -116,6 +121,7 @@ FUNCTION_BLOCK SectorTank
   IF Reset THEN
     FloatFault := FALSE;
     FlowMismatch := FALSE;
+    NoProgress := FALSE;
   END_IF;
 
   HighHigh := NOT LshhHealthy;
@@ -184,20 +190,34 @@ FUNCTION_BLOCK SectorTank
   END_IF;
 
   (* --- flow check: delivered water must reach the next float -------- *)
+  (* Damage review C1: water that leaves the pump but never reaches the jar is a
+     broken fill line. Count delivered flow less the sector's own demand. *)
   IF FillingAlone AND CommsOk THEN
-    IF Tick1s THEN FillVol := FillVol + INT_TO_REAL(FlowMlMin) / 60.0; END_IF;
+    IF Tick1s THEN FillVol := FillVol + MAX(0.0, INT_TO_REAL(FlowMlMin) - Demand) / 60.0; END_IF;
   ELSE
     FillVol := 0.0;
+  END_IF;
+  (* fill progress: filling with no float change for FillTimeoutS is a trip, even if
+     FT-101 lies or both towers share the flow *)
+  IF Filling AND CommsOk THEN
+    IF Tick1s AND NoChangeS < 32000 THEN NoChangeS := NoChangeS + 1; END_IF;
+  ELSE
+    NoChangeS := 0;
   END_IF;
   IF (StartWet <> LastStart) OR (StopWet <> LastStop) OR (LslWet <> LastLsl)
      OR (LshhHealthy <> LastHh) THEN
     FillVol := 0.0;
+    NoChangeS := 0;
   END_IF;
-  (* GUESS: twice the biggest band between floats *)
-  IF FillVol > MAX(MIN_MISMATCH_ML, 2.0 * MAX(LowBandMl, FillBandMl)) THEN
+  IF NoChangeS >= FillTimeoutS THEN
+    NoProgress := TRUE;            (* latched *)
+  END_IF;
+  (* GUESS: 1.5 x the biggest band between floats, net of the sector's own demand *)
+  IF FillVol > MAX(MIN_MISMATCH_ML, 1.5 * MAX(LowBandMl, FillBandMl)) THEN
     FlowMismatch := TRUE;          (* latched *)
   END_IF;
   LastStart := StartWet; LastStop := StopWet; LastLsl := LslWet; LastHh := LshhHealthy;
+  LeakSuspect := FlowMismatch;
 
   (* --- valve feedback (HAND powers the valves in hardware) ----------- *)
   ValveBad(IN := CommsOk AND NOT Hand AND ((FillPowered AND NOT FillCommanded)
@@ -213,7 +233,7 @@ FUNCTION_BLOCK SectorTank
   IF CommsOk AND HighHigh THEN Alarms := Alarms OR 16#0008; END_IF;
   IF FloatFault THEN Alarms := Alarms OR 16#0010; END_IF;
   IF NOT CommsOk THEN Alarms := Alarms OR 16#0020; END_IF;
-  IF FlowMismatch THEN Alarms := Alarms OR 16#0040; END_IF;
+  IF FlowMismatch OR NoProgress THEN Alarms := Alarms OR 16#0040; END_IF;
   IF ValveBad.Q THEN Alarms := Alarms OR 16#0080; END_IF;
 END_FUNCTION_BLOCK
 
@@ -260,7 +280,7 @@ PROGRAM WaterStation
     XV302_Open      AT %QX102.1 : BOOL;
     RTU300_Wd       AT %QW102 : INT;
 
-    (* ===== Status for the HMI (holding registers 0-24) ===== *)
+    (* ===== Status for the HMI (holding registers 0-26) ===== *)
     S_Heartbeat   AT %QW0 : INT;
     S_Mode        AT %QW1 : INT;    (* 0 OFF, 1 AUTO, 2 MANUAL *)
     S_Local       AT %QW2 : INT;
@@ -286,6 +306,7 @@ PROGRAM WaterStation
     S_Comms       AT %QW22 : WORD;  (* bit 0 RTU-100, 1 RTU-200, 2 RTU-300, 3 HMI *)
     S_FloatFault  AT %QW23 : WORD;  (* bit 0 Tank A floats disagree, bit 1 Tank B *)
     S_FillTimeS   AT %QW24 : INT;
+    S_SafeToLift  AT %QW26 : INT;   (* 1 = pump stopped, fill valves shut, both towers below the low float *)
     S_Floats      AT %QW25 : WORD;  (* HMI-facing tower inputs, frozen by VENDOR_TEST:
                                        A bits 0-5 = LSL-x01, fill powered, supply powered,
                                        LSHH healthy, LSL-x02, LSH-x01; B bits 8-13 *)
@@ -317,7 +338,8 @@ PROGRAM WaterStation
     SP_StopMM     AT %MW28 : INT;
     SP_HhMM       AT %MW29 : INT;
     SP_MlPerMmX100 AT %MW30 : INT;  (* vessel area: mL per mm x 100 *)
-    (* %MW31-38 spare *)
+    SP_FillTimeoutS AT %MW31 : INT; (* no float change while filling for this long: leak trip *)
+    (* %MW32-38 spare *)
     SP_InitMark   AT %MW39 : INT;
 
     (* ===== internal ===== *)
@@ -382,6 +404,14 @@ PROGRAM WaterStation
     Prev2 : WORD;
     Ilk : WORD;
     PumpPermit : BOOL;
+    (* damage review fixes *)
+    FillTimeoutTrip : BOOL;
+    LeakTrip : BOOL;
+    ResLowTrip : BOOL;
+    K1Trip : BOOL;
+    LastK1 : BOOL;
+    LocalReset : BOOL;
+    ResetAll : BOOL;
   END_VAR
   VAR CONSTANT
   END_VAR
@@ -400,12 +430,16 @@ PROGRAM WaterStation
       SP_LslMM := 15; SP_StartMM := 45; SP_StopMM := 100; SP_HhMM := 115; SP_MlPerMmX100 := 710;
       SP_InitMark := 12345;
     END_IF;
+    IF SP_FillTimeoutS < 30 OR SP_FillTimeoutS > 900 THEN
+      SP_FillTimeoutS := 120;   (* GUESS: twice the slowest band at the measured fill flow *)
+    END_IF;
     H_ManualPump := 0; H_ManualFillA := 0; H_ManualFillB := 0; H_Ack := 0; H_Reset := 0;
     Shadow[1] := H_ModeReq;   Shadow[2] := 0; Shadow[3] := 0; Shadow[4] := 0;
     Shadow[7] := H_FillEnA;   Shadow[8] := H_FillEnB; Shadow[9] := H_Priority;
     Shadow[10] := H_VendorTest; Shadow[11] := H_SupplyA; Shadow[12] := H_SupplyB;
     Shadow[20] := SP_MinRunS; Shadow[21] := SP_MinOffS; Shadow[22] := SP_MaxFillS; Shadow[23] := SP_NoFlow; Shadow[24] := SP_ShareS; Shadow[25] := SP_LowS;
     Shadow[26] := SP_LslMM; Shadow[27] := SP_StartMM; Shadow[28] := SP_StopMM; Shadow[29] := SP_HhMM; Shadow[30] := SP_MlPerMmX100;
+    Shadow[31] := SP_FillTimeoutS;
   END_IF;
 
   (* ================= 1 s tick ================= *)
@@ -454,13 +488,16 @@ PROGRAM WaterStation
     H_SupplyA := Shadow[11]; H_SupplyB := Shadow[12];
     SP_MinRunS := Shadow[20]; SP_MinOffS := Shadow[21]; SP_MaxFillS := Shadow[22]; SP_NoFlow := Shadow[23]; SP_ShareS := Shadow[24]; SP_LowS := Shadow[25];
     SP_LslMM := Shadow[26]; SP_StartMM := Shadow[27]; SP_StopMM := Shadow[28]; SP_HhMM := Shadow[29]; SP_MlPerMmX100 := Shadow[30];
+    SP_FillTimeoutS := Shadow[31];
   ELSE
     SpOk := (H_ModeReq >= 0) AND (H_ModeReq <= 2)
         AND (H_Priority = 1 OR H_Priority = 2)
         AND (H_VendorTest >= 0) AND (H_VendorTest <= 2)
-        AND (SP_MinRunS >= 0) AND (SP_MinRunS <= 600) AND (SP_MinOffS >= 0) AND (SP_MinOffS <= 600)
+        (* damage review M8: a network write can no longer remove pump protection *)
+        AND (SP_MinRunS >= 5) AND (SP_MinRunS <= 600) AND (SP_MinOffS >= 5) AND (SP_MinOffS <= 600)
         AND (SP_MaxFillS >= 30) AND (SP_MaxFillS <= 1800)
-        AND (SP_NoFlow >= 0) AND (SP_NoFlow <= 1500)
+        AND (SP_NoFlow >= 100) AND (SP_NoFlow <= 1500)
+        AND (SP_FillTimeoutS >= 30) AND (SP_FillTimeoutS <= 900)
         AND (SP_ShareS >= 0) AND (SP_ShareS <= 1800) AND (SP_LowS >= 10) AND (SP_LowS <= 1800)
         AND (SP_LslMM > 0) AND (SP_LslMM < SP_StartMM) AND (SP_StartMM < SP_StopMM)
         AND (SP_StopMM < SP_HhMM) AND (SP_HhMM <= 300)
@@ -471,29 +508,38 @@ PROGRAM WaterStation
       Shadow[11] := H_SupplyA; Shadow[12] := H_SupplyB;
       Shadow[20] := SP_MinRunS; Shadow[21] := SP_MinOffS; Shadow[22] := SP_MaxFillS; Shadow[23] := SP_NoFlow; Shadow[24] := SP_ShareS; Shadow[25] := SP_LowS;
     Shadow[26] := SP_LslMM; Shadow[27] := SP_StartMM; Shadow[28] := SP_StopMM; Shadow[29] := SP_HhMM; Shadow[30] := SP_MlPerMmX100;
+      Shadow[31] := SP_FillTimeoutS;
     ELSE
       (* refused: put the last accepted values back *)
       H_ModeReq := Shadow[1]; H_Priority := Shadow[9];
       SP_MinRunS := Shadow[20]; SP_MinOffS := Shadow[21]; SP_MaxFillS := Shadow[22]; SP_NoFlow := Shadow[23]; SP_ShareS := Shadow[24]; SP_LowS := Shadow[25];
     SP_LslMM := Shadow[26]; SP_StartMM := Shadow[27]; SP_StopMM := Shadow[28]; SP_HhMM := Shadow[29]; SP_MlPerMmX100 := Shadow[30];
+      SP_FillTimeoutS := Shadow[31];
     END_IF;
   END_IF;
+
+  (* Latched trips reset from the HMI (RESET) or locally by turning Hand-Off-Auto to OFF,
+     which also works in LOCAL, where remote RESET is ignored *)
+  LocalReset := Hb100.Ok AND NOT HS101_Hand AND NOT HS101_Auto;
+  ResetAll := (H_Reset <> 0) OR LocalReset;
 
   (* ================= tanks ================= *)
   TankA(LslWet := LSL201_Wet, StartWet := LSL202_Wet, StopWet := LSH201_Wet,
         LshhHealthy := LSHH201_Healthy, FillPowered := XV201_Powered, FillCommanded := CmdA,
         SupplyOpen := XV202_Open, CommsOk := Hb200.Ok, Enabled := (H_FillEnA <> 0), Hand := Hand,
         FillingAlone := CmdA AND NOT CmdB AND YS101_Running, FlowMlMin := FT101_MlMin,
+        Filling := CmdA AND YS101_Running, FillTimeoutS := SP_FillTimeoutS,
         LowDelayS := SP_LowS, LslMM := SP_LslMM, StartMM := SP_StartMM, StopMM := SP_StopMM,
         HhMM := SP_HhMM, MlPerMm := INT_TO_REAL(SP_MlPerMmX100) / 100.0,
-        Tick1s := Tick1s, Reset := (H_Reset <> 0));
+        Tick1s := Tick1s, Reset := ResetAll);
   TankB(LslWet := LSL301_Wet, StartWet := LSL302_Wet, StopWet := LSH301_Wet,
         LshhHealthy := LSHH301_Healthy, FillPowered := XV301_Powered, FillCommanded := CmdB,
         SupplyOpen := XV302_Open, CommsOk := Hb300.Ok, Enabled := (H_FillEnB <> 0), Hand := Hand,
         FillingAlone := CmdB AND NOT CmdA AND YS101_Running, FlowMlMin := FT101_MlMin,
+        Filling := CmdB AND YS101_Running, FillTimeoutS := SP_FillTimeoutS,
         LowDelayS := SP_LowS, LslMM := SP_LslMM, StartMM := SP_StartMM, StopMM := SP_StopMM,
         HhMM := SP_HhMM, MlPerMm := INT_TO_REAL(SP_MlPerMmX100) / 100.0,
-        Tick1s := Tick1s, Reset := (H_Reset <> 0));
+        Tick1s := Tick1s, Reset := ResetAll);
 
   (* ================= reservoir (floats only since v0.4) ================= *)
   (* LSLL-100 sits in the K1 chain; the chain is open with the E-stop released
@@ -539,8 +585,12 @@ PROGRAM WaterStation
   ELSIF Mode = 2 AND NOT Hand THEN
     (* remote MANUAL from the HMI *)
     Target := 0; Share := FALSE; FillSec := 0;
-    ReqA := (H_ManualFillA <> 0) AND Hb200.Ok AND NOT TankA.HighHigh;
-    ReqB := (H_ManualFillB <> 0) AND Hb300.Ok AND NOT TankB.HighHigh;
+    (* damage review H2: a manual fill ends at the fill-stop float, not at the HH trip,
+       and needs a fresh command to fill again *)
+    IF Hb200.Ok AND LSH201_Wet AND H_ManualFillA <> 0 THEN H_ManualFillA := 0; Shadow[3] := 0; END_IF;
+    IF Hb300.Ok AND LSH301_Wet AND H_ManualFillB <> 0 THEN H_ManualFillB := 0; Shadow[4] := 0; END_IF;
+    ReqA := (H_ManualFillA <> 0) AND Hb200.Ok AND NOT TankA.HighHigh AND NOT LSH201_Wet;
+    ReqB := (H_ManualFillB <> 0) AND Hb300.Ok AND NOT TankB.HighHigh AND NOT LSH301_Wet;
     ReqPump := (H_ManualPump <> 0);
   ELSE
     Target := 0; Share := FALSE; FillSec := 0;
@@ -560,8 +610,19 @@ PROGRAM WaterStation
   IF FailStart.Q THEN PumpFailed := TRUE; END_IF;
   IF NoFlow.Q THEN NoFlowTrip := TRUE; END_IF;
   IF NoValve.Q AND NOT Hand THEN NoValveTrip := TRUE; END_IF;
-  IF H_Reset <> 0 THEN
+  (* damage review C1: a leak stops the pump instead of only raising an alarm *)
+  FillTimeoutTrip := TankA.NoProgress OR TankB.NoProgress;
+  IF TankA.LeakSuspect OR TankB.LeakSuspect THEN LeakTrip := TRUE; END_IF;
+  IF ResLow.Q THEN ResLowTrip := TRUE; END_IF;
+  (* damage review H1: once the K1 chain (E-stop, board-down, LSLL) drops, AUTO does not
+     restart the pump by itself when it closes again *)
+  IF Hb100.Ok THEN
+    IF LastK1 AND NOT K1_ChainOk THEN K1Trip := TRUE; END_IF;
+    LastK1 := K1_ChainOk;
+  END_IF;
+  IF ResetAll THEN
     PumpFailed := FALSE; NoFlowTrip := FALSE; NoValveTrip := FALSE;
+    LeakTrip := FALSE; ResLowTrip := FALSE; K1Trip := FALSE;
   END_IF;
 
   OkA := OpenA1s.Q AND XV201_Powered AND FD101_Powered;
@@ -569,7 +630,9 @@ PROGRAM WaterStation
   Ilk := 16#0000;
   IF NOT K1_ChainOk THEN Ilk := Ilk OR 16#0001; END_IF;
   IF ResLlStop THEN Ilk := Ilk OR 16#0002; END_IF;
-  IF PumpFailed OR NoFlowTrip OR NoValveTrip THEN Ilk := Ilk OR 16#0004; END_IF;
+  IF PumpFailed OR NoFlowTrip OR NoValveTrip OR FillTimeoutTrip OR LeakTrip OR ResLowTrip OR K1Trip THEN
+    Ilk := Ilk OR 16#0004;
+  END_IF;
   IF NOT OkA AND NOT OkB THEN Ilk := Ilk OR 16#0008; END_IF;
   IF NOT CmdPump AND SinceChangeS < SP_MinOffS THEN Ilk := Ilk OR 16#0010; END_IF;
   IF NOT Hb100.Ok THEN Ilk := Ilk OR 16#0020; END_IF;
@@ -614,7 +677,10 @@ PROGRAM WaterStation
   OkA := OpenA1s.Q AND XV201_Powered AND FD101_Powered;
   OkB := OpenB1s.Q AND XV301_Powered AND FD101_Powered;
   (* start: a valve proven open for 1 s, then the pump *)
-  IF NOT CmdPump AND ReqPump AND PumpPermit AND (OkA OR OkB) AND SinceChangeS >= SP_MinOffS THEN
+  (* the proven-open valve must also still be wanted, or a MANUAL stop at a float would
+     restart the pump in the same scan *)
+  IF NOT CmdPump AND ReqPump AND PumpPermit AND ((OkA AND ReqA) OR (OkB AND ReqB))
+     AND SinceChangeS >= SP_MinOffS THEN
     CmdPump := TRUE;
   END_IF;
   IF CmdPump <> LastCmdPump THEN
@@ -648,6 +714,10 @@ PROGRAM WaterStation
   IF Uncommanded.Q THEN Act2 := Act2 OR 16#0100; END_IF;
   IF NOT Hb100.Ok THEN Act2 := Act2 OR 16#0200; END_IF;
   IF NOT HbHmi.Ok THEN Act2 := Act2 OR 16#0400; END_IF;
+  IF FillTimeoutTrip THEN Act2 := Act2 OR 16#0800; END_IF;  (* filling, no float change: leak trip *)
+  IF LeakTrip THEN Act2 := Act2 OR 16#1000; END_IF;         (* delivered water missing: leak trip *)
+  IF ResLowTrip THEN Act2 := Act2 OR 16#2000; END_IF;       (* LSL-100 dry: pump tripped *)
+  IF K1Trip THEN Act2 := Act2 OR 16#4000; END_IF;           (* K1 chain dropped: RESET or HOA OFF *)
   (* a newly active alarm is unacknowledged until ACK *)
   S_Unack1 := S_Unack1 OR (Hmi1 AND NOT Prev1);
   S_Unack2 := S_Unack2 OR (Act2 AND NOT Prev2);
@@ -669,7 +739,7 @@ PROGRAM WaterStation
   S_Heartbeat := (S_Heartbeat + 1) MOD 30000;
   S_Mode := Mode;
   IF Local THEN S_Local := 1; ELSE S_Local := 0; END_IF;
-  IF PumpFailed OR NoFlowTrip OR NoValveTrip THEN
+  IF PumpFailed OR NoFlowTrip OR NoValveTrip OR FillTimeoutTrip OR LeakTrip OR ResLowTrip OR K1Trip THEN
     S_PumpState := 3;
   ELSIF YS101_Running THEN
     S_PumpState := 2;
@@ -748,6 +818,13 @@ PROGRAM WaterStation
   IF TankA.FloatFault THEN S_FloatFault := S_FloatFault OR 16#0001; END_IF;
   IF TankB.FloatFault THEN S_FloatFault := S_FloatFault OR 16#0002; END_IF;
   S_FillTimeS := FillSec;
+  (* damage review M3: drained and stopped, so the board can be lifted *)
+  IF Hb100.Ok AND Hb200.Ok AND Hb300.Ok AND NOT YS101_Running AND NOT LSL201_Wet AND NOT LSL301_Wet
+     AND NOT XV201_Powered AND NOT XV301_Powered THEN
+    S_SafeToLift := 1;
+  ELSE
+    S_SafeToLift := 0;
+  END_IF;
 END_PROGRAM
 
 CONFIGURATION Config0

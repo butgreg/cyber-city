@@ -36,7 +36,7 @@ PUMP_STATES = ["STOPPED", "STARTING", "RUNNING", "TRIPPED"]
 SETPOINTS = {"min_run": Cmd.MIN_RUN_S, "min_off": Cmd.MIN_OFF_S, "max_fill": Cmd.MAX_FILL_S,
              "no_flow": Cmd.NO_FLOW, "share_s": Cmd.SHARE_S, "low_s": Cmd.LOW_S,
              "lsl_mm": Cmd.LSL_MM, "start_mm": Cmd.START_MM, "stop_mm": Cmd.STOP_MM, "hh_mm": Cmd.HH_MM,
-             "ml_per_mm_x100": Cmd.ML_PER_MM_X100}
+             "ml_per_mm_x100": Cmd.ML_PER_MM_X100, "fill_timeout": Cmd.FILL_TIMEOUT_S}
 
 
 def s16(v: int) -> int:
@@ -149,6 +149,7 @@ class Station:
             "timer": st[Status.TIMER_S],
             "starts": st[Status.STARTS],
             "run_min": st[Status.RUN_MIN],
+            "safe_to_lift": bool(st[Status.SAFE_TO_LIFT]),
             "rtu100": bool(st[Status.COMMS] & 1),
             "interlocks": [t for i, t in enumerate(INTERLOCKS) if st[Status.INTERLOCKS] >> i & 1],
             "A": tank(Status.BAND_A, Status.TTE_A, Status.DEMAND_A, 200, 0, Cmd.FILL_ENABLE_A, Cmd.SUPPLY_A),

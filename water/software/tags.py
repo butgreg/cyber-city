@@ -104,9 +104,10 @@ class Status(IntEnum):
     FILL_TIME_S = 24
     FLOATS = 25         # HMI-facing tower inputs (frozen by VENDOR_TEST): A bits 0-5, B bits 8-13,
                         # each in TankDI order: LSL, fill powered, supply powered, LSHH ok, start, stop
+    SAFE_TO_LIFT = 26   # 1 = pump stopped, fill valves shut, both towers below their low float
 
 
-N_STATUS = 26
+N_STATUS = 27
 
 
 class Cmd(IntEnum):
@@ -135,6 +136,7 @@ class Cmd(IntEnum):
     STOP_MM = 28
     HH_MM = 29
     ML_PER_MM_X100 = 30
+    FILL_TIMEOUT_S = 31  # filling with no float change for this long: leak trip (30-900 s)
 
 
 N_CMD = 40
@@ -156,8 +158,12 @@ STATION_ALARMS = ["Reservoir low (LSL-100): water missing from the loop",
                   "Pump failed to start", "Pump no-flow trip (no flow within 2 s)",
                   "Pump tripped: no fill valve open",
                   "Pump running without a command", "Pump station RTU communications lost",
-                  "HMI communications lost"]
-INTERLOCKS = ["E-stop / board up / LSLL", "Reservoir low-low", "Pump tripped (reset required)",
+                  "HMI communications lost",
+                  "Leak trip: filling with no float change (fill timeout)",
+                  "Leak trip: delivered water did not reach the tower",
+                  "Pump tripped: reservoir low (LSL-100)",
+                  "K1 chain dropped (E-stop, board up or LSLL): RESET or turn HOA to OFF"]
+INTERLOCKS = ["E-stop / board up / LSLL", "Reservoir low-low", "Pump tripped (RESET or HOA to OFF)",
               "No fill valve proven open", "Anti-short-cycle timer", "No pump station comms", "HOA not in AUTO"]
 BANDS = ["empty (below low float)", "low (below fill start)", "normal", "full (above fill stop)", "HIGH-HIGH"]
 RES_STATES = ["OK", "LOW", "LOW-LOW", "unknown"]

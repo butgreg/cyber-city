@@ -155,7 +155,9 @@ class TestAuto(unittest.TestCase):
 
 class TestProtection(unittest.TestCase):
     def test_manual_overfill_stops_at_high_high(self):
+        # the fill-stop float normally ends a MANUAL fill; with it stuck dry, HH is the backstop
         r = Rig()
+        r.world(World.STOP_STUCK_DRY, 2)
         r.cmd(Cmd.MODE_REQUEST, 2)
         r.cmd(Cmd.MANUAL_FILL_A, 1)
         r.cmd(Cmd.MANUAL_PUMP, 1)
@@ -355,6 +357,102 @@ class TestIntegrity(unittest.TestCase):
         r.plant.a = r.plant.b = 117.0
         r.run(3)
         self.assertFalse(r.plant.pump_running)
+
+class TestDamageReview(unittest.TestCase):
+    """Fixes from the hardware damage-risk review (6 Dec 2026)."""
+
+    def test_burst_fill_line_trips_the_pump_and_spills_under_1_litre(self):
+        # C1: Tank A's fill tube is off at the valve house; delivered water lands on the board
+        r = Rig()
+        r.cmd(Cmd.FILL_ENABLE_B, 0)
+        r.plant.a = 40.0
+        r.world(World.FILL_LEAK, 2)
+        starts = {"n": 0, "was": False}
+
+        def count(rig):
+            run = rig.plant.pump_running
+            if run and not starts["was"]:
+                starts["n"] += 1
+            starts["was"] = run
+        r.run(900, count)
+        self.assertFalse(r.plant.pump_running)
+        self.assertLess(r.plant.spilled, 1000)
+        self.assertEqual(starts["n"], 1)                      # no restart after the trip
+        self.assertTrue(r.alarm2(11) or r.alarm2(12))
+        self.assertFalse(r.alarm2(1))                        # stopped long before LSLL
+
+    def test_estop_release_does_not_restart_the_pump(self):
+        # H1: AUTO waits for RESET or HOA to OFF after the K1 chain drops
+        r = Rig()
+        r.cmd(Cmd.FILL_ENABLE_B, 0)
+        r.plant.a = 40.0
+        r.run(5)
+        self.assertTrue(r.plant.pump_running)
+        r.world(World.ESTOP, 1)
+        r.run(3)
+        r.world(World.ESTOP, 0)
+        r.run(20)
+        self.assertFalse(r.plant.pump_running)
+        self.assertTrue(r.alarm2(14))
+        r.world(World.HOA, 0)          # local reset: turn Hand-Off-Auto to OFF and back
+        r.run(1)
+        r.world(World.HOA, 2)
+        r.run(15)
+        self.assertTrue(r.plant.pump_running)
+
+    def test_manual_fill_stops_at_the_fill_stop_float(self):
+        # H2: MANUAL no longer uses the HH trip as its level control
+        r = Rig()
+        r.world(World.DEMAND_A, 150)
+        r.plant.a = 40.0
+        r.cmd(Cmd.MODE_REQUEST, 2)
+        r.cmd(Cmd.MANUAL_FILL_A, 1)
+        r.cmd(Cmd.MANUAL_PUMP, 1)
+        peak = {"a": 0.0}
+        r.run(300, lambda rig: peak.__setitem__("a", max(peak["a"], rig.plant.a)))
+        self.assertLess(peak["a"], 110)
+        self.assertEqual(r.mw(Cmd.MANUAL_FILL_A), 0)          # needs a fresh command
+        self.assertLessEqual(r.st(Status.STARTS), 1)
+
+    def test_welded_pump_relay_cannot_dead_head(self):
+        # H7: K-FD in the common feed stops a pump whose relay welded with no valve open
+        r = Rig()
+        r.plant.a = r.plant.b = 90.0                          # neither tower calls
+        r.world(World.PUMP_WELDED, 1)
+        r.run(10)
+        self.assertFalse(r.plant.pump_running)
+
+    def test_overflow_keeps_up_with_the_pump(self):
+        # H3: with LSHH and the stop float both stuck, the overflow (not the lid) takes it
+        r = Rig()
+        r.world(World.LSHH_STUCK, 2)
+        r.world(World.STOP_STUCK_DRY, 2)
+        r.world(World.DEMAND_A, 0)
+        r.cmd(Cmd.FILL_ENABLE_B, 0)
+        r.cmd(Cmd.FILL_TIMEOUT_S, 900)                       # let it run into the overflow
+        r.run(240)
+        self.assertEqual(r.plant.spilled, 0)
+
+    def test_network_cannot_remove_pump_protection(self):
+        # M8: setpoints below the floors are put back
+        r = Rig()
+        for c, bad in ((Cmd.NO_FLOW, 0), (Cmd.MIN_OFF_S, 0), (Cmd.MIN_RUN_S, 0), (Cmd.FILL_TIMEOUT_S, 5)):
+            before = r.mw(c)
+            r.cmd(c, bad)
+            r.run(0.3)
+            self.assertEqual(r.mw(c), before)
+
+    def test_safe_to_lift_only_when_drained_and_stopped(self):
+        # M3
+        r = Rig()
+        r.run(3)
+        self.assertEqual(r.st(Status.SAFE_TO_LIFT), 0)
+        r.cmd(Cmd.FILL_ENABLE_A, 0)
+        r.cmd(Cmd.FILL_ENABLE_B, 0)
+        r.plant.a = r.plant.b = 5.0
+        r.run(15)
+        self.assertEqual(r.st(Status.SAFE_TO_LIFT), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

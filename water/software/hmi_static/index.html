@@ -74,6 +74,7 @@ svg text{font-family:"Segoe UI",system-ui,sans-serif}
       <div class="row"><span>Stored in the towers (est.)</span><span id="inv" class="val">-</span></div>
       <div class="row"><span>Pump held off by</span><span id="ilk" class="val">-</span></div>
       <div class="row"><span>Starts / run time</span><span id="stats" class="val">-</span></div>
+      <div class="row"><span>Board lift</span><span id="lift" class="val">-</span></div>
     </div>
   </section>
 
@@ -122,7 +123,7 @@ let S = {}, spDirty = false;
 const SP = [["min_run","Min run s"],["min_off","Min off s"],["max_fill","Max fill before swap s"],
   ["no_flow","No-flow trip mL/min"],["share_s","Share after waiting s"],["low_s","Low alarm after s"],
   ["lsl_mm","Low float LSL-x01 mm"],["start_mm","Fill start float mm"],["stop_mm","Fill stop float mm"],
-  ["hh_mm","High-high float mm"],["ml_per_mm_x100","Jar area, mL per mm x100"]];
+  ["hh_mm","High-high float mm"],["ml_per_mm_x100","Jar area, mL per mm x100"],["fill_timeout","Fill timeout (leak trip) s"]];
 $("sp").innerHTML = SP.map(([k, n]) => `<label>${n} <input id="sp_${k}" type="number"></label>`).join("");
 SP.forEach(([k]) => $("sp_" + k).oninput = () => spDirty = true);
 
@@ -226,6 +227,7 @@ function render() {
   $("inv").textContent = (S.stored / 1000).toFixed(2) + " L";
   $("ilk").textContent = S.interlocks.length ? S.interlocks.join(", ") : "none";
   $("stats").textContent = `${S.starts} / ${S.run_min} min`;
+  $("lift").textContent = S.safe_to_lift ? "SAFE TO LIFT (towers drained, pump off)" : "Do not lift: drain the towers first";
   $("mode").textContent = S.mode + (S.mode !== S.mode_request && !S.local ? ` (requested ${S.mode_request})` : "");
   $("loc").textContent = S.local ? "LOCAL (panel)" : "REMOTE (this HMI)";
   $("ctrlPill").textContent = S.local ? "LOCAL CONTROL" : "REMOTE";
