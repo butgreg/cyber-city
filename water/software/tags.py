@@ -152,8 +152,8 @@ TANK_ALARMS = ["High level", "Low level (below fill start too long)", "Emergency
                "HIGH-HIGH (fill valve tripped)", "Float switches disagree",
                "RTU communications lost", "Flow/level mismatch", "Fill valve fault"]
 STATION_ALARMS = ["Reservoir low (LSL-100): water missing from the loop",
-                  "Reservoir low-low (LSLL-100): pump blocked in hardware",
-                  "Reservoir float fault (LSLL dry, LSL wet)", "",
+                  "Reservoir low-low or drip-tray leak (LSLL-100 / TF chain): pump blocked in hardware",
+                  "LSLL chain open with LSL-100 wet: drip-tray leak or float fault", "",
                   "E-stop pressed or board up",
                   "Pump failed to start", "Pump no-flow trip (no flow within 2 s)",
                   "Pump tripped: no fill valve open",
@@ -162,8 +162,8 @@ STATION_ALARMS = ["Reservoir low (LSL-100): water missing from the loop",
                   "Leak trip: filling with no float change (fill timeout)",
                   "Leak trip: delivered water did not reach the tower",
                   "Pump tripped: reservoir low (LSL-100)",
-                  "K1 chain dropped (E-stop, board up or LSLL): RESET or turn HOA to OFF"]
-INTERLOCKS = ["E-stop / board up / LSLL", "Reservoir low-low", "Pump tripped (RESET or HOA to OFF)",
+                  "K1 chain dropped (E-stop, board up, LSLL or wet drip tray): RESET or turn HOA to OFF"]
+INTERLOCKS = ["E-stop / board up / LSLL / drip tray", "Reservoir low-low or drip tray wet", "Pump tripped (RESET or HOA to OFF)",
               "No fill valve proven open", "Anti-short-cycle timer", "No pump station comms", "HOA not in AUTO"]
 BANDS = ["empty (below low float)", "low (below fill start)", "normal", "full (above fill stop)", "HIGH-HIGH"]
 RES_STATES = ["OK", "LOW", "LOW-LOW", "unknown"]

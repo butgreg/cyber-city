@@ -31,7 +31,7 @@ presenter "world" on 5029.
 
 | RTU | Discrete inputs (FC2) | Input registers (FC4) | Coils (FC15) | Holding register (FC6) |
 |---|---|---|---|---|
-| RTU-100 | 0 HS-101 HAND, 1 HS-101 AUTO, 2 HS-102 LOCAL, 3 K1 chain OK (E-stop, ZS-001 board down, LSLL-100), 4 YS-101 pump running, 5 XS-101 E-stop released and board down, 6 LSL-100 wet (38 mm), 7 FD a fill valve has power | 0 FT-101 mL/min, 1 heartbeat | 0 P-101 run, 1 XA-100 beacon, 2 XA-101 horn (optional) | 0 PLC watchdog |
+| RTU-100 | 0 HS-101 HAND, 1 HS-101 AUTO, 2 HS-102 LOCAL, 3 K1 chain OK (E-stop, ZS-001 board down, LSLL-100, drip-tray floats TF-A, TF-B, TF-S), 4 YS-101 pump running, 5 XS-101 E-stop released and board down, 6 LSL-100 wet (38 mm), 7 FD a fill valve has power | 0 FT-101 mL/min, 1 heartbeat | 0 P-101 run, 1 XA-100 beacon, 2 XA-101 horn (optional) | 0 PLC watchdog |
 | RTU-200 / RTU-300 | 0 LSL-x01 wet (low float, 15 mm), 1 XV-x01 fill valve powered, 2 XV-x02 supply valve powered, 3 LSHH-x01 healthy (115 mm float dry), 4 LSL-x02 wet (45 mm, fill start), 5 LSH-x01 wet (100 mm, fill stop) | 0 heartbeat | 0 XV-x01 fill, 1 XV-x02 supply | 0 PLC watchdog |
 
 RTU failsafe when the PLC watchdog stops changing: RTU-100 turns the pump off after 2 s;
@@ -139,14 +139,15 @@ Tank (ALARMS1, Tank A bits 0-7, Tank B bits 8-15):
 | 7 | VALVE | fill valve power does not match the command for 3 s (not in HAND) |
 
 Station (ALARMS2): 0 reservoir LOW (LSL-100 dry, water missing from the loop), 1 reservoir
-LOW-LOW (LSLL-100, pump blocked in hardware), 2 reservoir float fault (LSLL dry, LSL wet),
+LOW-LOW (LSLL-100) or a wet drip tray (TF floats share the K1 chain), pump blocked in hardware,
+2 LSLL chain open while LSL-100 is wet: a drip-tray leak or a float fault,
 3 spare, 4 E-stop pressed or board up, 5 pump failed to start (3 s), 6 no flow within 2 s,
 7 pump running with no fill valve powered (FD, 2 s), 8 pump running without a command,
 9 RTU-100 comms, 10 HMI comms, 11 leak trip: fill timeout, 12 leak trip: flow mismatch,
-13 pump trip: reservoir LSL-100 dry for 3 s, 14 K1 chain dropped (E-stop, board up or LSLL):
+13 pump trip: reservoir LSL-100 dry for 3 s, 14 K1 chain dropped (E-stop, board up, LSLL or a wet drip tray):
 the pump stays off until RESET or HOA to OFF. Bits 5-7 and 11-14 are latched pump trips.
 
-Interlocks (INTERLOCKS): 0 K1 chain open, 1 reservoir LOW-LOW, 2 pump tripped (RESET needed),
+Interlocks (INTERLOCKS): 0 K1 chain open, 1 reservoir LOW-LOW or drip tray wet, 2 pump tripped (RESET needed),
 3 no fill valve proven open, 4 min-off timer, 5 no RTU-100 comms, 6 HOA not in AUTO.
 
 Beacon XA-100 is on while any alarm is active, whatever ACK says (Greg's scenario 3 pick). It
@@ -167,5 +168,5 @@ the HMI's horn indicator) is on while an alarm is unacknowledged.
   while some fill valve has power. The PLC stands back and does not trip on "no valve" in HAND.
 - Leaks stop the pump (damage review C1): a fill with no float change for FILL_TIMEOUT_S, a
   flow mismatch, or LSL-100 dry for 3 s each trip the pump until RESET or HOA to OFF.
-- After the K1 chain drops (E-stop, board up, LSLL) AUTO does not restart the pump on its own.
+- After the K1 chain drops (E-stop, board up, LSLL, a wet drip tray) AUTO does not restart the pump on its own.
 - MANUAL fills a tower only up to its fill-stop float, then clears that MANUAL_FILL request.

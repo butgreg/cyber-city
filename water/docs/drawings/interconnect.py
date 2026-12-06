@@ -62,8 +62,8 @@ rows=[['W-A','RTU-100 -> RTU-200 (Tank A)','4-core 18 AWG (red +12V, black 0V, w
 ['W-B','RTU-100 -> RTU-300 (Tank B)','4-core 18 AWG, same colours','~2.6 m','F5 5A','<=3 A, drop ~0.33 V'],
 ['W-KA/KB','K1 chain -> TF-A / TF-B, back','2-core 22 AWG, runs beside W-A / W-B','~1.6 / 2.6 m','via K1 rung','coil ~0.15 A'],
 ['W-P','Pump station -> P-101 pump','2-core 20 AWG silicone','~0.5 m','F2 3A','~1 A'],
-['W-S','RTU-200/300 -> valve house','4-core 22 AWG (fill +/-, supply +/-), via grommeted hole','~0.3 m','Fa/Fb 2A','1.1 A per valve'],
-['W-L','RTU-200/300 -> tower floats','8-core 24 AWG (4 float pairs) out the jar lid, down a leg channel','~0.7 m','Fc 1A','<50 mA'],
+['W-S','RTU-200/300 -> valve house','4-core 22 AWG (fill +/-, supply +/-), via grommeted hole','~0.6 m','Fa/Fb 2A','1.1 A per valve'],
+['W-L','RTU-200/300 -> tower floats','8-core 24 AWG (4 float pairs) out the jar lid, down a leg channel','~1.0 m','Fc 1A','<50 mA'],
 ['W-R','RTU-100 -> reservoir floats, flow','6-core 24 AWG: LSLL-100, LSL-100, YF-S401 3 wire','~0.6 m','F6 1A','signals'],
 ['W-E','RTU-100 -> E-stop, ZS-001, TF-S','6-core 22 AWG (all in series with the K1 coil)','~1.0 m','via K1 rung','coil ~0.15 A'],
 ['PSU','12V 10A supply -> pump station','2-core 16 AWG','~0.5 m','F1 10A','worst case ~5 A']]
