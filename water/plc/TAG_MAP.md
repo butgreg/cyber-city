@@ -13,7 +13,7 @@ floors, SAFE_TO_LIFT, K-FD in the common pump feed), v0.5 screw-lid jar towers w
 heights as settings, float-only tower level, scenario 3 design choices.
 
 The OpenPLC program (`water_station.st`), its Modbus master config and the ESP32 firmware are
-retired; commit c7d78b9 (git tag `openplc-final`) keeps them.
+retired; commit c7d78b9 keeps them.
 
 ## Hardware
 

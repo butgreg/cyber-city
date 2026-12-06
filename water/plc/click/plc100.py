@@ -4,7 +4,7 @@ Hardware (one donated kit): C2-01CPU, C2-08DR-6V in the option slot, C0-08CDR (s
 slot 1), C0-08SIM (stack slot 2), 24 V wall adapter. Address 172.16.3.50, Modbus TCP 502.
 
 This is the ladder version of the former OpenPLC program (water_station.st, retired 6 Dec
-2026, git tag openplc-final). The behaviour is the same, rung for rung where possible; the
+2026, commit c7d78b9). The behaviour is the same, rung for rung where possible; the
 differences are listed in water/plc/TAG_MAP.md under "Changes from the OpenPLC program".
 
 The HMI sees the same holding registers as before: on a CLICK, holding register n is DS(n+1),
