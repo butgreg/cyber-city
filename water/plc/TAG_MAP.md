@@ -4,7 +4,9 @@ This file is the single source of truth for addresses. The program is
 `water_station.st`, the RTU polling config is `modbus_master.json`, and the Python
 names are in `../software/tags.py`. If they ever disagree, fix them to match this file.
 
-Last change: 2026-12-06, hardware damage-review fixes: leak trips (fill timeout %MW31, flow
+Last change: 2026-12-06, network section follows the merged IP plan (HMI 172.16.3.20 and vendor
+host 10.99.0.50 settled, Wi-Fi RTUs, mirror port) and reserves the v2.x EAS read-only interface.
+Before that, hardware damage-review fixes: leak trips (fill timeout %MW31, flow
 mismatch and LSL-100 now stop the pump), K1-chain trip latched until RESET or HOA to OFF,
 MANUAL fill ends at the fill-stop float, setpoint floors, SAFE_TO_LIFT (HR 26), K-FD moved
 into the common pump feed. Before that, v0.5 screw-lid jar towers: float heights and jar area became
@@ -14,18 +16,35 @@ vendor test).
 
 ## Network
 
+Addresses come from `network/docs/ip-plan-v0.1.md` (water VLAN 30, `172.16.3.0/24`,
+gateway `172.16.3.1` on EdgeRouter X #1). If this table and the IP plan differ, the IP plan wins.
+
 | Device | Address | Role |
 |---|---|---|
 | PLC: OpenPLC Runtime v4 on a Raspberry Pi 4 | 172.16.3.50, Modbus TCP 502 | Modbus master to the RTUs, Modbus slave to the HMI |
-| RTU-100 pump station (ESP32) | 172.16.3.51:502, unit 1 | Modbus slave |
-| RTU-200 Tank A west (ESP32) | 172.16.3.52:502, unit 1 | Modbus slave |
-| RTU-300 Tank B east (ESP32) | 172.16.3.53:502, unit 1 | Modbus slave |
-| HMI (`hmi.py`, web 8080) | 172.16.3.20 (**GUESS**) | Modbus client of the PLC |
-| Vendor remote-support host (scenarios) | 10.99.0.50, routed, not NATed (**GUESS**) | Modbus client of the PLC |
+| RTU-100 pump station (ESP32, Wi-Fi) | 172.16.3.51:502, unit 1 | Modbus slave |
+| RTU-200 Tank A west (ESP32, Wi-Fi) | 172.16.3.52:502, unit 1 | Modbus slave |
+| RTU-300 Tank B east (ESP32, Wi-Fi) | 172.16.3.53:502, unit 1 | Modbus slave |
+| HMI (`hmi.py`, web 8080) | 172.16.3.20 | Modbus client of the PLC; the only allowed writer |
+| Vendor remote-support host (scenarios 2 and 3) | 10.99.0.50, behind EdgeRouter X #2, routed, not NATed; vendor rule off by default | Modbus client of the PLC |
+| Monitoring sensor (Zeek, Suricata) | no IP on VLAN 30; switch mirror of the PLC and Wi-Fi AP ports | Passive |
 
-The water VLAN follows the legacy Cyber City plan (Pi at 172.16.3.50 on water VLAN 30).
-On one PC the simulator uses 127.0.0.1: PLC 5020, RTU-100/200/300 on 5021/5022/5023,
-presenter "world" on 5029.
+The RTUs join a WPA2 access point bridged onto VLAN 30. On one PC the simulator uses
+127.0.0.1: PLC 5020, RTU-100/200/300 on 5021/5022/5023, presenter "world" on 5029.
+
+### Reserved for v2.x (not built)
+
+- **Supervisory zone.** HMIs move to `172.16.0.0/24` (VLAN 50) when a second sector arrives.
+  The HMI address then changes from 172.16.3.20 to the supervisory zone, together with the
+  Suricata and Zeek rules in the scenario script that name it.
+- **Emergency Alert System (EAS) controller, 172.16.4.50** (`emergency/docs/eas-proposal-v0.1.md`).
+  Read-only client of this PLC: FC 3 reads of HR 0 (HEARTBEAT, link check), HR 4 (ALARMS1) and
+  HR 5 (ALARMS2), about once a second, never a write. It raises "water outage" for the west half
+  on ALARMS1 bit 2 (Tank A EMERGENCY, LSL-201 dry) and for the east half on bit 10 (Tank B
+  EMERGENCY, LSL-301 dry), and a console-only notice on ALARMS2 bit 14 (K1 chain dropped).
+  VENDOR_TEST masks only the LOW bits, so it does not hide these from the EAS. The firewall
+  allows 172.16.4.50 to 172.16.3.50 on TCP 502 only; the monitoring sensor treats any write
+  from it as an alert. COMMS (HR 22) does not track the EAS: it sends no heartbeat.
 
 ## RTU side (each ESP32's own Modbus registers, 0-based)
 

@@ -92,6 +92,12 @@ and east halves.
 | Water | Leak trip latched (K1 chain dropped) | Operator notice on the console only, no siren |
 | Power (later) | Substation feeder lost | "Power outage" for that area; sirens keep working on a battery (**GUESS**: a small 12 V battery pack, which is itself a demo point) |
 
+Interface, as reserved in `water/plc/TAG_MAP.md`: FC 3 reads of HR 0 (HEARTBEAT, link check),
+HR 4 (ALARMS1) and HR 5 (ALARMS2) about once a second. West outage = ALARMS1 bit 2 (Tank A
+EMERGENCY), east outage = ALARMS1 bit 10 (Tank B EMERGENCY), console notice = ALARMS2 bit 14
+(K1 chain dropped). VENDOR_TEST masks only the LOW bits, so water scenario 3 does not hide an
+outage from the EAS.
+
 The EAS controller only **reads** from the water PLC. The IP plan allows `172.16.4.50` to reach
 `172.16.3.50` on TCP 502, with any Modbus write flagged by the monitoring sensor.
 

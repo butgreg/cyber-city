@@ -1,4 +1,4 @@
-<!-- Markdown copy of the living doc https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s (revision 77) as of 2026-12-06. The doc is the source of truth. -->
+<!-- Markdown copy of the living doc https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s (revision 81) as of 2026-12-06. The doc is the source of truth. -->
 
 # Water System v0.5: Main Reservoir and Sector Tanks
 
@@ -83,7 +83,7 @@ Placement image: `water/docs/water-system-v0.3-placement.png` in the repo (also 
 
 **Returns and overflows (hidden).** Each tank's demand line and overflow drop through a hole in the board beside the tank. They run under the board to the back-left edge and into the reservoir. Each line must fall all the way: from about 16 cm above the table just under the board to about 9 cm at the reservoir inlet. That is about 7 cm over 1.4 m for Tank B (about 5 %), so clip the tubing to the underside every 20 cm. This crosses under the railroad like a real utility line in a casing. **GUESS:** the exact exit point through the back rail. Confirmed: the platform is a 2x4 frame box about 7 in (18 cm) deep. The board, 3/4 in (19 mm) plywood with a grass finish, is its hinged top. The control components live inside that box, so the under-board space is the electrical enclosure.
 
-**Keep water away from the control box.** The space under the board is the control enclosure, so the water side follows the rule real plants use: keep water out of the electrical room. No valve, fitting or joint goes inside the box. Only continuous tube runs pass through it, inside a sleeve.
+**Keep water away from the control box.** The space under the board is the control enclosure, so the water side follows the rule real plants use: keep water out of the electrical room. No valve, fitting or joint goes inside the box. Only continuous tube runs pass through it, inside a sleeve. The same space also holds cable runs and stored items such as spare railroad cars, so the sleeve and RTU boxes must leave that storage usable.
 
 - Move the valve vaults onto the surface: each tower gets a small model valve house beside it, holding XV-x01, XV-x02 and the demand valve HV-x03 over a drip tray. The house is an open-bottom ASA cover with large side vents, and the valves sit on 5 mm standoffs so no print touches a coil, because a supply-valve coil is energized all the time. A float in each drip tray (TF-A, TF-B) sits in the K1 chain, so a leak stops the pump with no software. Only wires go down into the box.
 - Inside the box, the return and overflow tubes from each tower run in one continuous sleeve (about 25 mm flexible conduit), clipped under the board with a steady fall to the back-left. They leave through a notch at the top of the back rail, near the hinge, with the 25 cm service loop. A leak then runs down the sleeve and out of the box toward the reservoir, not onto the electronics. A third float, TF-S, sits in a small tray under the sleeve exit.
@@ -92,7 +92,7 @@ Placement image: `water/docs/water-system-v0.3-placement.png` in the repo (also 
 - Drill holes through the plywood with a 1-2 mm gap around the tube and seal them with silicone, so spills on the grass surface don't run down the tubes.
 - 19 mm plywood takes wood screws well, so screw the tower legs through it with washers underneath rather than into the grass layer alone.
 
-**Sightlines.** The tanks are about 25 cm tall against buildings of 4-13 cm, so they read as the town's water towers. They stand at the west and east ends of the infield, so they do not hide the main buildings from the front edge. **GUESS:** the audience faces the front edge. The side where the tablet is mounted is on the audience's right. Still open: which board edge the tablet is mounted on, which fixes the audience edge and where the low-level lamps and sight slots face.
+**Sightlines.** The tanks are about 25 cm tall against buildings of 4-13 cm, so they read as the town's water towers. They stand at the west and east ends of the infield, so they do not hide the main buildings from the front edge. The audience faces the front edge (settled 6 Dec); the back-left corner, where the reservoir sits, is at the back. The salvaged Pi touchscreen sits at the front-right corner, on the audience's right, so the low-level lamps and tower sight slots face the front.
 
 **Stability.** A full tank weighs about 1.9 kg at 8 cm above the board. Screw the stand to the board.
 
@@ -340,9 +340,10 @@ Ways to cut cost:
 
 ## Open items
 
-1. **Under the board:** settled: it is open underneath and lifts at the front on a hinge. The front lifts about 76 cm (about 47 degrees). Still to measure: board thickness and the space below it.
+1. **Under the board:** settled: it is open underneath and lifts at the front on a hinge. The front lifts about 76 cm (about 47 degrees). The space underneath already carries the board's cable runs and stores loose items when the board moves (spare railroad cars and the like), so RTU boxes, tubing and drip loops must leave that storage usable and keep water away from it. Still to measure: board thickness and the space below it.
 2. **Railroad scale:** settled: 1:67, so the bridge needs at least 11 cm above the railhead. Still to measure: the tallest car.
 3. **Sectors:** is the west/east split right (west: B1, B4, B7; east: B2, B3, B5, B6, B8), and which sector fills first?
 4. **Reservoir footprint:** is there room for 30 × 40 cm on the table at the back-left? Confirmed (6 Dec): yes, and a separate shelf for the pump station.
-5. **Network:** legacy 172.16.3.0/24 or the 192.168.50.x draft?
+5. **Network:** settled (6 Dec): legacy 172.16.3.0/24, VLAN 30, gateway .1. Recorded in network/docs/ip-plan-v0.1.md.
 6. **Sector supply valves:** the same NC valves (recommended for budget and spares), or pricier normally open valves for realistic fail-open behaviour?
+7. **Service-light LEDs:** the building lights already run from a separate Pi on the board. The water design adds service-light LEDs, fed from the tank RTU boxes, to some of the same buildings. Decide whether they share the buildings, use separate LEDs, or the lights Pi follows a "sector supplied" signal instead.

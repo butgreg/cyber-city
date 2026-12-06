@@ -2,12 +2,14 @@ import matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle, FancyBboxPatch
 import numpy as np
-fig=plt.figure(figsize=(16,13.5),dpi=120)
-ax=fig.add_axes([0.04,0.40,0.92,0.55])
+fig=plt.figure(figsize=(16,18),dpi=120)
+ax=fig.add_axes([0.04,0.53,0.92,0.42])
 # board, cm, scan frame (X right, Z back)
 bx0,bx1,bz0,bz1=-16.5,136.5,-31,73
 ax.add_patch(Rectangle((bx0,bz0),bx1-bx0,bz1-bz0,fc='#e8f3e1',ec='#333',lw=1.5))
-ax.text((bx0+bx1)/2,bz0-3,'FRONT (lifts about 76 cm)',ha='center',fontsize=10)
+ax.text((bx0+bx1)/2,bz0-3,'FRONT, faces the audience (lifts about 76 cm)',ha='center',fontsize=10)
+# salvaged Pi touchscreen at the front-right corner
+ax.add_patch(Rectangle((bx1-17,bz0+1),15,9,fc='#eeeeee',ec='#444')); ax.text(bx1-9.5,bz0+5.5,'Pi touch-\nscreen',ha='center',va='center',fontsize=7)
 ax.plot([bx0,bx1],[bz1,bz1],color='#333',lw=4); ax.text((bx0+bx1)/2,bz1+2,'HINGE / BACK RAIL',ha='center',fontsize=10)
 # track stadium centerline X -7..127, Z -20..62
 r=41; cx0,cx1,cz=-7+r,127-r,21
@@ -57,7 +59,7 @@ ax.set_xlim(-48,148); ax.set_ylim(-52,100); ax.set_aspect('equal'); ax.axis('off
 ax.set_title('Water station interconnect: plan view, top down (scan coordinates in cm; positions from Water System v0.3, ±3 cm)',fontsize=12,loc='left')
 ax.text(-48,-49,'Dashed red = RTU boxes on the plywood underside, at least 20 cm sideways from every hole (tower, valve house, sleeve), on the front side, cables entering from below.\nVH = vented valve cover over a drip tray (fill + supply valve). TF = drip-tray float in the K1 chain (TF-S at the sleeve exit): a leak stops the pump in hardware.',fontsize=8,color='#444')
 # cable schedule
-ax2=fig.add_axes([0.04,0.02,0.92,0.34]); ax2.axis('off')
+ax2=fig.add_axes([0.04,0.26,0.92,0.25]); ax2.axis('off')
 rows=[['W-A','RTU-100 -> RTU-200 (Tank A)','4-core 18 AWG (red +12V, black 0V, white HAND, green FD)','~1.6 m','F4 5A','<=3 A, drop ~0.2 V'],
 ['W-B','RTU-100 -> RTU-300 (Tank B)','4-core 18 AWG, same colours','~2.6 m','F5 5A','<=3 A, drop ~0.33 V'],
 ['W-KA/KB','K1 chain -> TF-A / TF-B, back','2-core 22 AWG, runs beside W-A / W-B','~1.6 / 2.6 m','via K1 rung','coil ~0.15 A'],
@@ -70,4 +72,26 @@ rows=[['W-A','RTU-100 -> RTU-200 (Tank A)','4-core 18 AWG (red +12V, black 0V, w
 tb=ax2.table(cellText=rows,colLabels=['Cable','From -> to','Conductors','Length (guess, incl. loop)','Fuse','Load'],loc='upper left',cellLoc='left',colWidths=[.05,.2,.37,.13,.08,.17])
 tb.auto_set_font_size(False); tb.set_fontsize(9); tb.scale(1,1.7)
 ax2.set_title('Cable schedule (lengths include the 20 cm hinge loop; measure before cutting)',fontsize=11,loc='left')
-fig.savefig('./interconnect-plan.png',facecolor='white'); print('ok')
+# network, logical (IP plan v0.1: water VLAN 30, legacy router and switch reused)
+ax3=fig.add_axes([0.04,0.08,0.92,0.2]); ax3.set_xlim(0,160); ax3.set_ylim(0,40); ax3.axis('off')
+ax3.set_title('Network (logical, not to scale): water VLAN 30, 172.16.3.0/24, isolated demo network with no Internet; see network/docs/ip-plan-v0.1.md',fontsize=11,loc='left')
+def box(x,y,w,h,t,fc='#eef4fb',ec='#1f5fa8',ls='-'):
+    ax3.add_patch(FancyBboxPatch((x,y),w,h,boxstyle='round,pad=0.4',fc=fc,ec=ec,ls=ls)); ax3.text(x+w/2,y+h/2,t,ha='center',va='center',fontsize=8)
+def ln(x0,y0,x1,y1,c='#333',ls='-',t=None):
+    ax3.plot([x0,x1],[y0,y1],color=c,ls=ls,lw=1.4)
+    if t: ax3.text((x0+x1)/2,(y0+y1)/2+0.8,t,ha='center',fontsize=7,color=c)
+for i,(n,a) in enumerate([('RTU-100','.51'),('RTU-200','.52'),('RTU-300','.53')]):
+    box(2,29-i*9,16,5,f'{n} (ESP32)\n172.16.3{a}',fc='#f3e1e1',ec='#c00')
+    ln(18.4,31.5-i*9,30,22,c='#c00',ls=':')
+ax3.text(20,33,'Wi-Fi, WPA2',fontsize=7,color='#c00')
+box(30,19,18,6,'Wi-Fi access point\nbridged to VLAN 30\n(no IP routing)')
+box(62,17,24,10,'Ubiquiti switch\nVLAN 30 access ports\nmirror: AP + PLC ports\n-> sensor port')
+ln(48.4,22,61.6,22)
+box(62,33,24,5,'OpenPLC Pi 172.16.3.50\nModbus TCP 502'); ln(74,32.6,74,27.4)
+box(62,3,24,6,'HMI laptop 172.16.3.20\n(hmi.py, web 8080)'); ln(74,9.4,74,16.6)
+box(100,30,26,7,'Monitoring sensor\nZeek + Suricata\n(mirror port, no IP)',fc='#eef7ee',ec='#2a7a2a'); ln(86.4,25,99.6,32,c='#2a7a2a',t='mirror')
+box(100,15,26,9,'EdgeRouter X #1\ngateway 172.16.3.1\nfirewall; vendor rule\nOFF by default'); ln(86.4,20,99.6,20,t='VLAN 30')
+box(136,15,22,9,'EdgeRouter X #2\n"vendor site"\n10.99.0.0/24'); ln(126.4,19.5,135.6,19.5,c='#a00',t='uplink')
+box(136,2,22,7,'Vendor host 10.99.0.50\nscenarios 2 and 3',fc='#fbeeee',ec='#a00'); ln(147,9.4,147,14.6,c='#a00')
+ax3.text(100,6,'v2.x (reserved, not built): supervisory\nzone 172.16.0.0/24 for HMIs; EAS\n172.16.4.50 reads water HR 0, 4, 5 only',fontsize=7,color='#666')
+fig.savefig('./interconnect-plan.png',facecolor='white',bbox_inches='tight',pad_inches=0.3); print('ok')

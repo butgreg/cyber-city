@@ -1,4 +1,4 @@
-<!-- Markdown copy of the living doc https://claude.ai/artifact/7qxQYhgh94QBykQCRzXGaV (revision 55) as of 2026-12-06. The doc is the source of truth. -->
+<!-- Markdown copy of the living doc https://claude.ai/artifact/7qxQYhgh94QBykQCRzXGaV (revision 65) as of 2026-12-06. The doc is the source of truth. -->
 
 # Water Station Demo: Presenter Script & Scenario Design
 
@@ -6,7 +6,7 @@ Dec 5, 2026 · @Gregory
 
 ## Overview
 
-The demo runs five scripted scenarios on one water station in about 20 minutes: normal operation, unauthorized control, a frozen display, loss of supervision, and recovery. Every attack is a script the presenter fires from a console, on an isolated network, so each run is repeatable.
+The demo runs five scripted scenarios on one water station in about 20 minutes: normal operation, unauthorized control, a frozen display, loss of supervision, and recovery. Every attack is a script the presenter fires from a console, on an isolated network, so each run is repeatable. The audience is CPT 174 classmates and possibly a general audience, so the talk stays understandable without OT background; the technical detail (Modbus function codes, Zeek and Suricata rules) comes as optional asides.
 
 **Story arc.** The audience first learns what normal looks like (towers filling between their floats, one HMI polling once a second). A "vendor" account then takes control and stops the pump. Next the attacker hides the damage by freezing one tower on screen while it visibly drains. Then the operator screen goes dark and the station keeps running on its own. Finally the operator detects, contains, and recovers using local control.
 
@@ -14,18 +14,20 @@ The demo runs five scripted scenarios on one water station in about 20 minutes: 
 
 **Source of truth.** Addresses, alarm bits and defaults come from `water/plc/TAG_MAP.md` in the repo. This doc tracks it; if they ever disagree, TAG_MAP.md wins. The registers each scenario touches are listed in the scenario below.
 
-**Guesses to confirm.** Marked *(guess)* below. The main ones are the HMI and vendor-host IP addresses, and that the vendor is a second device routed (not NATed) through the OpenWrt router so its own IP shows in the traffic. The register map itself is now settled.
+**Guesses to confirm.** Marked *(guess)* below. Addresses follow the IP plan (network/docs/ip-plan-v0.1.md): water VLAN 30, 172.16.3.0/24. The vendor host sits behind EdgeRouter X #2 (the "vendor site") and is routed, not NATed, through EdgeRouter X #1, so its own IP shows in the traffic. The register map itself is now settled.
 
-### Hosts *(guess)*
+### Hosts
 
 | Host | IP | Role |
 | --- | --- | --- |
 | OpenPLC controller (Pi) | 172.16.3.50, Modbus TCP 502 | Modbus slave to the HMI; Modbus master to the RTUs; web UI (OpenPLC v4) |
 | RTU-100 pump station (ESP32) | 172.16.3.51:502 | Floats, flow, pump relay, beacon, horn |
 | RTU-200 / RTU-300 (Tank A / B) | 172.16.3.52 / .53:502 | Tower floats and fill/supply valves |
-| HMI (presenter laptop) | 172.16.3.20 *(guess)* | Polls the controller once a second and writes a heartbeat; the only allowed writer |
-| Sensor (Zeek + Suricata VM) | mirror port, no IP | Watches all OT traffic |
-| Vendor remote access | 10.99.0.50 *(guess)* | Attacker for scenarios 2 and 3, reached through a "vendor" rule on the router |
+| HMI (presenter laptop) | 172.16.3.20 | Polls the controller once a second and writes a heartbeat; the only allowed writer |
+| Sensor (Zeek + Suricata VM) | mirror port, no IP | Watches all OT traffic from the switch mirror of the PLC and Wi-Fi access point ports |
+| Vendor remote access | 10.99.0.50 | Attacker for scenarios 2 and 3, behind EdgeRouter X #2, reached through a "vendor" rule on EdgeRouter X #1 that is off by default |
+| EdgeRouter X #1 (gateway, firewall) | 172.16.3.1 | Water VLAN 30 gateway; holds the vendor rule. HMI-to-PLC and PLC-to-RTU traffic stays on the switch and never crosses it |
+| Wi-Fi access point | bridged to VLAN 30 | WPA2 network the three RTUs join |
 
 On one PC with no hardware, the simulator uses 127.0.0.1: the soft PLC on 5020, RTUs on 5021 to 5023, presenter panel on 5029. The scenario commands below use the real network; for a laptop rehearsal, change the host to 127.0.0.1 and the port to 5020.
 
@@ -80,7 +82,7 @@ A script on the "vendor" host uses a stolen remote-access login to switch the st
 
 |  | Detail |
 | --- | --- |
-| Injection | Console button "Vendor login" enables the router's vendor rule (10.99.0.50 to 172.16.3.50 port 502), then runs `vendor_stop.py` on the vendor host. The script writes HR 1025 (MODE\_REQUEST) = 2 (Manual), then HR 1026 (MANUAL\_PUMP) = 0. The pump stops and neither tower fills. *(guess: the rule is pre-staged and toggled by the script, standing in for a stolen VPN or remote-support login)* |
+| Injection | Console button "Vendor login" enables the vendor rule on EdgeRouter X #1 (10.99.0.50 to 172.16.3.50 port 502), then runs `vendor_stop.py` on the vendor host. The script writes HR 1025 (MODE\_REQUEST) = 2 (Manual), then HR 1026 (MANUAL\_PUMP) = 0. The pump stops and neither tower fills. *(guess: the rule is pre-staged and toggled by the script, standing in for a stolen VPN or remote-support login)* |
 | Towers | With the pump held off, both towers fall under demand, past the 45 mm fill-start float and toward the 15 mm emergency floor. |
 | Screen | Mode changes to MANUAL, pump OFF, bands dropping, then a LOW alarm on the first tower to reach it. The event log shows "mode changed" with no operator action. |
 | Modbus traffic | New TCP session from 10.99.0.50 to port 502. FC 6 write single register, address 1025, value 2. FC 6 write single register, address 1026, value 0. The HMI keeps polling and reads the new mode. |
@@ -156,7 +158,7 @@ The operator screen loses contact with the controller, and the station keeps cyc
 
 |  | Detail |
 | --- | --- |
-| Injection | Start from baseline (Auto). The presenter physically unplugs the HMI's Ethernet cable at the switch, so the audience sees the cause. Backup: console button that blocks 172.16.3.20 on the router. *(guess: unplugging is more memorable; tell me if the laptop must stay on the OT network for the Zeek view)* |
+| Injection | Start from baseline (Auto). The presenter physically unplugs the HMI's Ethernet cable at the switch, so the audience sees the cause. Backup: console button that disables the HMI's port on the Ubiquiti switch. A rule on the router would not work, because the HMI and the PLC share VLAN 30 and their traffic never crosses it. *(guess: unplugging is more memorable; tell me if the laptop must stay on the OT network for the Zeek view)* |
 | Towers | No change. Both keep cycling between their floats. |
 | Screen | After 3 missed polls, a red COMMS LOST banner, values grey with "last updated" time. Inside the controller the heartbeat at HR 1024 stops changing; after 5 s the program raises HMI comms lost (ALARMS2 bit 10) and sets bit 3 in COMMS (HR 22). If the station was in remote Manual, it drops to Auto. |
 | Modbus traffic | Polls and heartbeat writes from 172.16.3.20 stop. The TCP session ends (RST or idle timeout). The controller-to-RTU flows carry on unchanged, which is the point. When the cable goes back in, a new session starts and polls resume. |
@@ -210,7 +212,7 @@ The operator cuts off the vendor path, takes local control at the panel, restore
 
 ## Detection appendix
 
-These are starting sketches against the final TAG\_MAP.md addresses and the guessed IPs; none has been run yet. Suricata's Modbus parser is usually off by default, so check that `app-layer.protocols.modbus.enabled` is `yes` in `suricata.yaml`. Keyword syntax is from the [Suricata Modbus keyword docs](https://docs.suricata.io/en/latest/rules/modbus-keyword.html); Zeek log names are from [ICSNPP-Modbus](https://packages.zeek.org/packages/view/c828dd70-9348-11eb-81e7-0a598146b5c6).
+These are starting sketches against the final TAG\_MAP.md addresses and the IP plan's addresses; none has been run yet. Suricata's Modbus parser is usually off by default, so check that `app-layer.protocols.modbus.enabled` is `yes` in `suricata.yaml`. Keyword syntax is from the [Suricata Modbus keyword docs](https://docs.suricata.io/en/latest/rules/modbus-keyword.html); Zeek log names are from [ICSNPP-Modbus](https://packages.zeek.org/packages/view/c828dd70-9348-11eb-81e7-0a598146b5c6).
 
 **Suricata W1, any write not from the HMI (scenarios 2 and 3)**
 
@@ -287,9 +289,8 @@ Z2 and Z3 go in one script file, so Z3 can use the hmi constant from the module.
 
 ## Open items
 
-- [ ] Confirm the HMI and vendor-host IPs (TAG\_MAP.md marks 172.16.3.20 and 10.99.0.50 as guesses).
-- [ ] Vendor host: a separate device, or a VM on the presenter laptop?
+- [ ] v2.x: when HMIs move to the supervisory zone (172.16.0.0/24), update the HMI address in the Suricata rule 9100001 and Zeek Z1, and add the EAS controller 172.16.4.50 to Z1's allowed read-only clients.
+- [ ] Vendor host behind EdgeRouter X #2: a separate device, or a VM on the presenter laptop?
 - [ ] Run scenarios 2 and 3 as one continuous attack, or reset between them?
 - [ ] Running order: 1-2-3-4-5 with a re-stage before recovery, or 1-4-2-3-5?
 - [ ] Does the OpenPLC program expose a config/program hash the "Restore known-good" step can show? This is in progress in the controller program.
-- [ ] Audience and time slot: is about 20 minutes right, and is this for CPT 174 classmates or a general audience?
