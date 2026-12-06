@@ -19,11 +19,11 @@ ax.text(76.5,58,'town buildings (infield)\nwest half -> Tower A, east half -> To
 ax.plot([76.5,76.5],[66,88],c='gray',ls=':',lw=1)
 # towers + valve houses
 for (cx,cy,tag,vh) in [(28.5,54,'T-200\nTower A',(26,40)),(126.5,54,'T-300\nTower B',(124,40))]:
-    ax.add_patch(Circle((cx,cy),8,fc='#cfe6f7',ec='k',lw=1.2)); ax.text(cx,cy,tag,ha='center',va='center',fontsize=7.5,weight='bold')
+    ax.add_patch(Circle((cx,cy),6.25,fc='#cfe6f7',ec='k',lw=1.2)); ax.text(cx,cy,tag,ha='center',va='center',fontsize=7.5,weight='bold')
     ax.add_patch(Rectangle((vh[0]-5,vh[1]-4),10,8,fc='w',ec='k')); ax.text(vh[0],vh[1],'VH',ha='center',va='center',fontsize=7)
     ax.plot([vh[0]+2,cx],[vh[1]+4,cy-8],c='navy',lw=1.2); ax.plot([vh[0]-2,cx-3],[vh[1]+4,cy-7.4],c='teal',lw=1.2)
-dim(ax,(0,54),(20.5,54),'20.5',fs=7); dim(ax,(134.5,54),(153,54),'18.5',fs=7)
-dim(ax,(16,0),(16,46),'46 to tower edge',rot=90,fs=7,off=(-2.5,0))
+dim(ax,(0,54),(22.25,54),'22',fs=7); dim(ax,(132.75,54),(153,54),'20',fs=7)
+dim(ax,(16,0),(16,47.75),'48 to tower edge',rot=90,fs=7,off=(-2.5,0))
 # fill mains (two parallel tubes from pump stand, over bridge)
 fm=[(-14,-6),(10,10),(23,22),(45,30)]
 for d in (0,1.2):
@@ -60,22 +60,22 @@ ae.add_patch(Rectangle((8,31.6),8,1,fc='none',ec='crimson',ls='--')); ae.text(4,
 # towers
 for xt,tag in [(30,'Tower A'),(128,'Tower B')]:
     ae.add_patch(Rectangle((xt-6,19.7),1.4,8,fc='#ddd',ec='k')); ae.add_patch(Rectangle((xt+4.6,19.7),1.4,8,fc='#ddd',ec='k'))
-    ae.add_patch(Rectangle((xt-7.3,27.7),14.6,17.6,fc='#eaf3fb',ec='k')); ae.add_patch(Rectangle((xt-6.5,28.3),13,10.3,fc='#cfe6f7',ec='none'))
-    ae.fill([xt-8,xt+8,xt+1,xt-1],[45.3,45.3,49.8,49.8],fc='#bbb',ec='k'); ae.add_patch(Rectangle((xt-1,49.8),2,1,fc='#999',ec='k'))
+    ae.add_patch(Rectangle((xt-5.5,28.2),11,15,fc='#eaf3fb',ec='k')); ae.add_patch(Rectangle((xt-4.75,28.4),9.5,10,fc='#cfe6f7',ec='none'))
+    ae.fill([xt-6.25,xt+6.25,xt+0.8,xt-0.8],[43.2,43.2,47,47],fc='#bbb',ec='k'); ae.add_patch(Rectangle((xt-0.8,47),1.6,0.8,fc='#999',ec='k'))
     ae.text(xt,36,tag,ha='center',fontsize=7.5,weight='bold')
     ae.add_patch(Rectangle((xt-17,19.7),10,7,fc='w',ec='k')); ae.text(xt-12,23,'VH',ha='center',fontsize=6.5)
-ae.text(136.5,50.8,'top ~50.8',fontsize=7); ae.text(136.5,27.7,'floor 27.7',fontsize=7); ae.text(136.5,38.6,'fill stop 38',fontsize=7)
+ae.text(136.5,47.8,'top ~47.8',fontsize=7); ae.text(136.5,28.2,'jar floor 28.4',fontsize=7); ae.text(136.5,38.4,'fill stop 38.4',fontsize=7)
 # fill main
-ae.plot([-42,-42,4,12,21,21,27],[3,28,30,32.6,32.6,48,48],c='navy',lw=1.6)
+ae.plot([-42,-42,4,12,22,22,30,30],[3,28,30,32.6,32.6,45,45,41.6],c='navy',lw=1.6)
 ae.plot([24,24],[32.6,26.7],c='navy',lw=0)
 ae.text(-40,26,'fill main riser',fontsize=6.5,color='navy')
 # sleeve
-ae.plot([128,128,30,6,1],[27.7,17.2,15,12,11],c='teal',lw=3,ls='--',alpha=0.8); ae.plot([30,30],[27.7,15],c='teal',lw=3,ls='--',alpha=0.8)
+ae.plot([128,128,30,6,1],[28.2,17.2,15,12,11],c='teal',lw=3,ls='--',alpha=0.8); ae.plot([30,30],[28.2,15],c='teal',lw=3,ls='--',alpha=0.8)
 ae.plot([1,-9,-9],[11,11,9],c='teal',lw=3,ls='--',alpha=0.8)
 ae.text(70,12.3,'sleeve under plywood: 17.2 at Tower B -> 11 at back rail (6 cm over ~125 cm = 4.8 %)',fontsize=6.8,color='teal',ha='center')
 ae.text(-36,13.2,'return inlet 9, air gap above 7.4 max',fontsize=6.5,color='teal')
-dim(ae,(-56,0),(-56,19.7),'19.7',rot=90,off=(-2.5,0),fs=7); dim(ae,(165,19.7),(165,50.8),'31.1 tower',rot=90,off=(2.5,0),fs=7)
+dim(ae,(-56,0),(-56,19.7),'19.7',rot=90,off=(-2.5,0),fs=7); dim(ae,(165,19.7),(165,47.8),'28.1 tower',rot=90,off=(2.5,0),fs=7)
 ae.set_xlim(-62,175); ae.set_ylim(-8,58)
 ae.set_title('Elevation (cm), unfolded along the water path; heights are to scale, horizontal is schematic',fontsize=10,weight='bold')
-fig.suptitle('Cyber City water system v0.4: placement plan and elevation',fontsize=13,weight='bold',y=0.995)
-plt.tight_layout(); plt.savefig('./water-v0.4-placement-elevation.png',dpi=110,bbox_inches='tight')
+fig.suptitle('Cyber City water system v0.5: placement plan and elevation',fontsize=13,weight='bold',y=0.995)
+plt.tight_layout(); plt.savefig('./water-v0.5-placement-elevation.png',dpi=110,bbox_inches='tight')

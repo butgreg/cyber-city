@@ -1,8 +1,28 @@
 <!-- Markdown copy of the living doc https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s as of 2026-12-05. The doc is the source of truth. -->
 
-# Water System v0.4: Main Reservoir and Sector Tanks
+# Water System v0.5: Main Reservoir and Sector Tanks
 
 2026-12-05 · Draft for Greg's review. Anything marked **GUESS** needs a measurement or a decision.
+
+## v0.5 update: towers built around a screw-lid jar
+
+Greg asked whether the towers could be built around a plastic water bottle. He then picked the easier option: a wide-mouth, screw-lid clear plastic jar (2026-12-06). This section overrides the tower details in v0.4 below. Everything else in v0.4 stands: placement, piping, valve houses, float-only level and budget cuts.
+
+- **Vessel:** a clear plastic wide-mouth jar with a screw lid, about 95 mm inside diameter x 140 mm inside height (about 0.9 L). Sizes are a GUESS: measure the jar you buy, then rescale the float heights and tell the controller (it keeps heights and volume as settings). PET or PP both work. Avoid glass.
+- **No cutting.** Floats screw down through four ~10 mm holes in the lid on stems of different lengths. Unscrewing the lid lifts all four out together for service. The fill inlet goes through the centre of the lid and ends at 132 mm, an air gap above the overflow. The lid also gets a small screened vent.
+- **Bottom fittings:** the jar's flat bottom takes two 1/4 in bulkheads with gaskets in 16 mm holes, about 55 mm apart. One is the outlet, flush with the floor. The other carries the overflow standpipe, which rises to 125 mm. Both drop straight through the floor plate into the board.
+- **Float heights** (mm above the jar's inner floor): LSHH-x01 hard trip 115, LSH-x01 fill stop 100, LSL-x02 fill start 45, LSL-x01 service lights and low-low 15, overflow standpipe top 125. Fill band 45 to 100 = about 390 mL. Fire reserve band 15 to 45. Inside area about 71 cm², so 7.1 mL per mm.
+- **Printed parts:** PETG shell ID 102 / OD 110 with a sight slot, a floor plate (5 mm) with two holes, four 12 x 12 mm legs 80 mm tall, X-braced and strapped. The cone roof is 125 mm across x 38 mm tall with a vent cap. It lifts off to reach the lid and float wiring. The tower is about 281 mm overall above the board, with a 125 mm footprint, smaller than v0.4. Tower centres are unchanged.
+- **Flows:** set the HV-101 fixed throttle to about 0.8 L/min. The level then rises about 1.9 mm/s, so the gap between fill stop and hard trip (15 mm) is about 8 s, and a full fill takes about 30 s. Set HV-x03 for about 0.15 L/min demand, which drains the fill band in about 2.6 min.
+- **Reservoir:** charge unchanged at 8.9 L. With both towers full, the reservoir now sits around 59 mm, which leaves more margin above LSL-100 (38) than v0.4 did.
+- **Cost:** jars are about $2-4 each, replacing the acrylic tube or liner and the sealed bottom it needed.
+- **Considered and not chosen:** building around an 8 oz or 16.9 oz water bottle (base cut off, inverted, both fittings through the 28 mm cap, four floats through a 5-6 cm opening, very slow flows). 
+
+![Jar tower](drawings/water-v0.5-tower-jar.png)
+
+![P&ID v0.5](drawings/water-v0.5-pid.png)
+
+![Placement and elevation v0.5](drawings/water-v0.5-placement-elevation.png)
 
 ## v0.4 update: budget, drawings and dimensions
 

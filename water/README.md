@@ -17,8 +17,8 @@ The city scan and the original concept are in [`../city/`](../city/).
 
 These are Claude Docs owned by Greg. Ask him for access if a link doesn't open for you.
 
-- Water System v0.4: Main Reservoir and Sector Tanks: https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s
-  (Markdown snapshot: `docs/water-system-v0.4.md`, placement image: `docs/water-system-v0.3-placement.png`)
+- Water System v0.5: Main Reservoir and Sector Tanks: https://claude.ai/artifact/6jyzf9PagHUtuUWWeVxS4s
+  (Markdown snapshot: `docs/water-system-v0.5.md`, placement image: `docs/water-system-v0.3-placement.png`)
 - Wiring plan and parts list v2 (three tanks): https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT
   (Markdown snapshot: `docs/wiring-plan-v2.md`)
 - Presenter script and scenario design: https://claude.ai/artifact/7qxQYhgh94QBykQCRzXGaV

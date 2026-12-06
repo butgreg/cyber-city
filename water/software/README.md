@@ -6,7 +6,7 @@ one at a time. Each tower drains by gravity through its sector supply valve back
 
 The controller is an **OpenPLC** program in Structured Text, `../plc/water_station.st`. All
 addresses are in `../plc/TAG_MAP.md` (the single source of truth). Hydraulics, floats and
-setpoints come from the design doc `../docs/water-system-v0.4.md`; wiring and pins from
+setpoints come from the design doc `../docs/water-system-v0.5.md`; wiring and pins from
 `../docs/wiring-plan-v2.md`.
 
 ```
