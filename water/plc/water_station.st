@@ -1,5 +1,5 @@
 (*
-  Cyber City water system v0.4 - OpenPLC program (IEC 61131-3 Structured Text)
+  Cyber City water system v0.5 - OpenPLC program (IEC 61131-3 Structured Text)
 
   One pump station (RTU-100: reservoir T-100, pump P-101, flow FT-101) fills
   two sector tanks (RTU-200: T-200 Tank A west, RTU-300: T-300 Tank B east),
@@ -14,7 +14,7 @@
     %MW0..%MW39  HMI requests and setpoints (Modbus holding registers 1024-1063)
 
   Task: one cyclic task, 100 ms.
-  Values marked GUESS come from the v0.4 design and need commissioning.
+  Values marked GUESS come from the v0.5 design and need commissioning.
 *)
 
 (* ---------------------------------------------------------------------- *)
@@ -38,18 +38,19 @@ FUNCTION_BLOCK HeartbeatMonitor
 END_FUNCTION_BLOCK
 
 (* ---------------------------------------------------------------------- *)
-(* One sector tower site, float-only level (Greg's call, v0.4):
-     LSL-x01  17 mm  service lights / emergency floor
-     LSL-x02  60 mm  fill start
-     LSH-x01 103 mm  fill stop
-     LSHH-x01 119 mm hard trip (opens the fill valve coil through K-x01)
+(* One sector tower site, float-only level (Greg's call). Float heights, v0.5 jar
+   (GUESS until measured; they are settings, used only for estimates and the HMI):
+     LSL-x01  15 mm  service lights / emergency floor
+     LSL-x02  45 mm  fill start
+     LSH-x01 100 mm  fill stop
+     LSHH-x01 115 mm hard trip (opens the fill valve coil through K-x01)
    The two alarms with no float are derived:
      HIGH = LSHH made, or LSH made 20 s after the fill valve closed while the
             sector is drawing water (the level should be falling)
      LOW  = LSL-x02 clear for LowDelayS while the tower is calling for fill *)
 FUNCTION_BLOCK SectorTank
   VAR_INPUT
-    LslWet : BOOL;          (* LSL-x01, 17 mm *)
+    LslWet : BOOL;          (* LSL-x01, emergency floor *)
     StartWet : BOOL;        (* LSL-x02, 60 mm *)
     StopWet : BOOL;         (* LSH-x01, 103 mm *)
     LshhHealthy : BOOL;     (* LSHH-x01 dry, K-x01 energised *)
@@ -62,11 +63,16 @@ FUNCTION_BLOCK SectorTank
     FillingAlone : BOOL;    (* this tower is the only one filling and the pump is running *)
     FlowMlMin : INT;        (* FT-101 *)
     LowDelayS : INT;
+    LslMM : INT;            (* float heights, mm above the vessel floor *)
+    StartMM : INT;
+    StopMM : INT;
+    HhMM : INT;
+    MlPerMm : REAL;         (* vessel area *)
     Tick1s : BOOL;
     Reset : BOOL;
   END_VAR
   VAR_OUTPUT
-    Band : INT;             (* 0 <17, 1 17-60, 2 60-103, 3 103-119, 4 at HH *)
+    Band : INT;             (* 0 below LSL, 1 LSL-start, 2 start-stop, 3 stop-HH, 4 at HH *)
     LevelEst : INT;         (* mm, representative of the band, for stored volume *)
     FloatFault : BOOL;      (* floats disagree: latched, simple fallback control *)
     Calling : BOOL;         (* tower wants water *)
@@ -86,16 +92,17 @@ FUNCTION_BLOCK SectorTank
     LastLsl : BOOL := TRUE;
     LastHh : BOOL := TRUE;
     Draining : BOOL;
+    DrainFrom : INT;        (* 2 = timing from the stop float, 1 = from the start float *)
     DrainSec : INT;
+    LowBandMl : REAL;
+    FillBandMl : REAL;
     FillVol : REAL;         (* mL delivered since the last float change *)
     FlowMismatch : BOOL;
-    Demand : REAL := 250.0; (* GUESS starting estimate, mL/min *)
+    Demand : REAL := 150.0; (* GUESS starting estimate, mL/min *)
     Left : REAL;
   END_VAR
   VAR CONSTANT
-    ML_PER_MM : REAL := 13.27;      (* round liner 130 mm ID *)
-    BAND_ML : REAL := 570.0;        (* 43 mm between 17/60 and between 60/103 *)
-    MISMATCH_ML : REAL := 1200.0;   (* GUESS: no band is bigger than 571 mL *)
+    MIN_MISMATCH_ML : REAL := 300.0;
   END_VAR
 
   (* --- float plausibility: a float can't be wet above a dry one ------ *)
@@ -118,11 +125,13 @@ FUNCTION_BLOCK SectorTank
   ELSIF LslWet THEN Band := 1;
   ELSE Band := 0;
   END_IF;
-  IF Band = 0 THEN LevelEst := 8;
-  ELSIF Band = 1 THEN LevelEst := 38;
-  ELSIF Band = 2 THEN LevelEst := 82;
-  ELSIF Band = 3 THEN LevelEst := 111;
-  ELSE LevelEst := 122;
+  LowBandMl := INT_TO_REAL(StartMM - LslMM) * MlPerMm;
+  FillBandMl := INT_TO_REAL(StopMM - StartMM) * MlPerMm;
+  IF Band = 0 THEN LevelEst := LslMM / 2;
+  ELSIF Band = 1 THEN LevelEst := (LslMM + StartMM) / 2;
+  ELSIF Band = 2 THEN LevelEst := (StartMM + StopMM) / 2;
+  ELSIF Band = 3 THEN LevelEst := (StopMM + HhMM) / 2;
+  ELSE LevelEst := HhMM + 5;
   END_IF;
 
   (* --- fill call ---------------------------------------------------- *)
@@ -145,12 +154,20 @@ FUNCTION_BLOCK SectorTank
   ELSIF Tick1s AND Draining AND DrainSec < 32000 THEN
     DrainSec := DrainSec + 1;
   END_IF;
-  IF CommsOk AND ((LastStop AND NOT StopWet) OR (LastStart AND NOT StartWet)) THEN
-    IF Draining AND DrainSec >= 10 AND (NOT StartWet) AND (LastStart OR NOT LslWet) THEN
-      Demand := 0.5 * Demand + 0.5 * BAND_ML * 60.0 / INT_TO_REAL(DrainSec);
+  IF CommsOk AND LastStop AND NOT StopWet THEN          (* drained past the stop float *)
+    Draining := NOT FillCommanded AND NOT FillPowered; DrainFrom := 2; DrainSec := 0;
+  END_IF;
+  IF CommsOk AND LastStart AND NOT StartWet THEN        (* drained past the start float *)
+    IF Draining AND DrainFrom = 2 AND DrainSec >= 10 THEN
+      Demand := 0.5 * Demand + 0.5 * FillBandMl * 60.0 / INT_TO_REAL(DrainSec);
     END_IF;
-    Draining := NOT FillCommanded AND NOT FillPowered;
-    DrainSec := 0;
+    Draining := NOT FillCommanded AND NOT FillPowered; DrainFrom := 1; DrainSec := 0;
+  END_IF;
+  IF CommsOk AND LastLsl AND NOT LslWet THEN            (* drained past the low float *)
+    IF Draining AND DrainFrom = 1 AND DrainSec >= 10 THEN
+      Demand := 0.5 * Demand + 0.5 * LowBandMl * 60.0 / INT_TO_REAL(DrainSec);
+    END_IF;
+    Draining := FALSE;
   END_IF;
   DemandMlMin := REAL_TO_INT(Demand);
 
@@ -160,10 +177,10 @@ FUNCTION_BLOCK SectorTank
   ELSIF NOT LslWet THEN
     TteS := 0;
   ELSIF NOT StartWet THEN
-    Left := BAND_ML - Demand * INT_TO_REAL(BelowStartS) / 60.0;
+    Left := LowBandMl - Demand * INT_TO_REAL(BelowStartS) / 60.0;
     TteS := REAL_TO_INT(MAX(0.0, Left) / Demand * 60.0);
   ELSE
-    TteS := REAL_TO_INT(MIN(32767.0, INT_TO_REAL(LevelEst - 17) * ML_PER_MM / Demand * 60.0));
+    TteS := REAL_TO_INT(MIN(32767.0, INT_TO_REAL(LevelEst - LslMM) * MlPerMm / Demand * 60.0));
   END_IF;
 
   (* --- flow check: delivered water must reach the next float -------- *)
@@ -176,7 +193,10 @@ FUNCTION_BLOCK SectorTank
      OR (LshhHealthy <> LastHh) THEN
     FillVol := 0.0;
   END_IF;
-  IF FillVol > MISMATCH_ML THEN FlowMismatch := TRUE; END_IF;   (* latched *)
+  (* GUESS: twice the biggest band between floats *)
+  IF FillVol > MAX(MIN_MISMATCH_ML, 2.0 * MAX(LowBandMl, FillBandMl)) THEN
+    FlowMismatch := TRUE;          (* latched *)
+  END_IF;
   LastStart := StartWet; LastStop := StopWet; LastLsl := LslWet; LastHh := LshhHealthy;
 
   (* --- valve feedback (HAND powers the valves in hardware) ----------- *)
@@ -217,24 +237,24 @@ PROGRAM WaterStation
     RTU100_Wd      AT %QW100 : INT;
 
     (* ===== RTU-200 Tank A (west) ===== *)
-    LSL201_Wet      AT %IX101.0 : BOOL;   (* 17 mm: service lights / emergency floor *)
+    LSL201_Wet      AT %IX101.0 : BOOL;   (* emergency floor: service lights *)
     XV201_Powered   AT %IX101.1 : BOOL;
     XV202_Powered   AT %IX101.2 : BOOL;
-    LSHH201_Healthy AT %IX101.3 : BOOL;   (* 119 mm float dry, K-201 energised *)
-    LSL202_Wet      AT %IX101.4 : BOOL;   (* 60 mm: fill start *)
-    LSH201_Wet      AT %IX101.5 : BOOL;   (* 103 mm: fill stop *)
+    LSHH201_Healthy AT %IX101.3 : BOOL;   (* HH float dry, K-201 energised *)
+    LSL202_Wet      AT %IX101.4 : BOOL;   (* fill start *)
+    LSH201_Wet      AT %IX101.5 : BOOL;   (* fill stop *)
     RTU200_Hb       AT %IW110 : INT;
     XV201_Open      AT %QX101.0 : BOOL;
     XV202_Open      AT %QX101.1 : BOOL;
     RTU200_Wd       AT %QW101 : INT;
 
     (* ===== RTU-300 Tank B (east) ===== *)
-    LSL301_Wet      AT %IX102.0 : BOOL;   (* 17 mm: service lights / emergency floor *)
+    LSL301_Wet      AT %IX102.0 : BOOL;   (* emergency floor: service lights *)
     XV301_Powered   AT %IX102.1 : BOOL;
     XV302_Powered   AT %IX102.2 : BOOL;
-    LSHH301_Healthy AT %IX102.3 : BOOL;   (* 119 mm float dry, K-301 energised *)
-    LSL302_Wet      AT %IX102.4 : BOOL;   (* 60 mm: fill start *)
-    LSH301_Wet      AT %IX102.5 : BOOL;   (* 103 mm: fill stop *)
+    LSHH301_Healthy AT %IX102.3 : BOOL;   (* HH float dry, K-301 energised *)
+    LSL302_Wet      AT %IX102.4 : BOOL;   (* fill start *)
+    LSH301_Wet      AT %IX102.5 : BOOL;   (* fill stop *)
     RTU300_Hb       AT %IW120 : INT;
     XV301_Open      AT %QX102.0 : BOOL;
     XV302_Open      AT %QX102.1 : BOOL;
@@ -251,7 +271,7 @@ PROGRAM WaterStation
     S_Unack2      AT %QW7 : WORD;
     S_Interlocks  AT %QW8 : WORD;
     S_FillTarget  AT %QW9 : INT;    (* 0 none, 1 A, 2 B, 3 both *)
-    S_BandA       AT %QW10 : INT;   (* 0 <17, 1 17-60, 2 60-103, 3 103-119, 4 HH; frozen while VENDOR_TEST = 1 *)
+    S_BandA       AT %QW10 : INT;   (* 0 below LSL, 1 LSL-start, 2 start-stop, 3 stop-HH, 4 HH; frozen by VENDOR_TEST *)
     S_BandB       AT %QW11 : INT;
     S_ResState    AT %QW12 : INT;   (* 0 OK, 1 LOW, 2 LOW-LOW, 3 unknown (no comms) *)
     S_Flow        AT %QW13 : INT;
@@ -290,7 +310,14 @@ PROGRAM WaterStation
     SP_NoFlow     AT %MW23 : INT;   (* mL/min the pump must reach within 2 s *)
     SP_ShareS     AT %MW24 : INT;   (* waiting tower below fill start this long: fill both *)
     SP_LowS       AT %MW25 : INT;   (* LOW alarm: below fill start this long while calling *)
-    (* %MW26-38 spare. Fill start/stop are float positions now (60/103 mm), not setpoints. *)
+    (* Float heights and vessel size: they do not change control (the floats do that),
+       only the estimates and the HMI drawing. Set them to the measured jar. *)
+    SP_LslMM      AT %MW26 : INT;
+    SP_StartMM    AT %MW27 : INT;
+    SP_StopMM     AT %MW28 : INT;
+    SP_HhMM       AT %MW29 : INT;
+    SP_MlPerMmX100 AT %MW30 : INT;  (* vessel area: mL per mm x 100 *)
+    (* %MW31-38 spare *)
     SP_InitMark   AT %MW39 : INT;
 
     (* ===== internal ===== *)
@@ -357,7 +384,6 @@ PROGRAM WaterStation
     PumpPermit : BOOL;
   END_VAR
   VAR CONSTANT
-    TANK_ML_PER_MM : REAL := 13.27;  (* round liner 130 mm ID *)
   END_VAR
 
   (* ================= first scan: default setpoints ================= *)
@@ -370,6 +396,8 @@ PROGRAM WaterStation
       SP_NoFlow := 400;   (* mL/min; GUESS: calibrate FT-101 *)
       SP_ShareS := 60;    (* about 60 -> 41 mm at 250 mL/min: the fire reserve *)
       SP_LowS := 90;
+      (* v0.5 screw-lid jar, 95 mm ID: GUESS until Greg measures it *)
+      SP_LslMM := 15; SP_StartMM := 45; SP_StopMM := 100; SP_HhMM := 115; SP_MlPerMmX100 := 710;
       SP_InitMark := 12345;
     END_IF;
     H_ManualPump := 0; H_ManualFillA := 0; H_ManualFillB := 0; H_Ack := 0; H_Reset := 0;
@@ -377,6 +405,7 @@ PROGRAM WaterStation
     Shadow[7] := H_FillEnA;   Shadow[8] := H_FillEnB; Shadow[9] := H_Priority;
     Shadow[10] := H_VendorTest; Shadow[11] := H_SupplyA; Shadow[12] := H_SupplyB;
     Shadow[20] := SP_MinRunS; Shadow[21] := SP_MinOffS; Shadow[22] := SP_MaxFillS; Shadow[23] := SP_NoFlow; Shadow[24] := SP_ShareS; Shadow[25] := SP_LowS;
+    Shadow[26] := SP_LslMM; Shadow[27] := SP_StartMM; Shadow[28] := SP_StopMM; Shadow[29] := SP_HhMM; Shadow[30] := SP_MlPerMmX100;
   END_IF;
 
   (* ================= 1 s tick ================= *)
@@ -424,6 +453,7 @@ PROGRAM WaterStation
     H_FillEnA := Shadow[7]; H_FillEnB := Shadow[8]; H_Priority := Shadow[9]; H_VendorTest := Shadow[10];
     H_SupplyA := Shadow[11]; H_SupplyB := Shadow[12];
     SP_MinRunS := Shadow[20]; SP_MinOffS := Shadow[21]; SP_MaxFillS := Shadow[22]; SP_NoFlow := Shadow[23]; SP_ShareS := Shadow[24]; SP_LowS := Shadow[25];
+    SP_LslMM := Shadow[26]; SP_StartMM := Shadow[27]; SP_StopMM := Shadow[28]; SP_HhMM := Shadow[29]; SP_MlPerMmX100 := Shadow[30];
   ELSE
     SpOk := (H_ModeReq >= 0) AND (H_ModeReq <= 2)
         AND (H_Priority = 1 OR H_Priority = 2)
@@ -431,16 +461,21 @@ PROGRAM WaterStation
         AND (SP_MinRunS >= 0) AND (SP_MinRunS <= 600) AND (SP_MinOffS >= 0) AND (SP_MinOffS <= 600)
         AND (SP_MaxFillS >= 30) AND (SP_MaxFillS <= 1800)
         AND (SP_NoFlow >= 0) AND (SP_NoFlow <= 1500)
-        AND (SP_ShareS >= 0) AND (SP_ShareS <= 1800) AND (SP_LowS >= 10) AND (SP_LowS <= 1800);
+        AND (SP_ShareS >= 0) AND (SP_ShareS <= 1800) AND (SP_LowS >= 10) AND (SP_LowS <= 1800)
+        AND (SP_LslMM > 0) AND (SP_LslMM < SP_StartMM) AND (SP_StartMM < SP_StopMM)
+        AND (SP_StopMM < SP_HhMM) AND (SP_HhMM <= 300)
+        AND (SP_MlPerMmX100 >= 100) AND (SP_MlPerMmX100 <= 10000);
     IF SpOk THEN
       Shadow[1] := H_ModeReq; Shadow[2] := H_ManualPump; Shadow[3] := H_ManualFillA; Shadow[4] := H_ManualFillB;
       Shadow[7] := H_FillEnA; Shadow[8] := H_FillEnB; Shadow[9] := H_Priority; Shadow[10] := H_VendorTest;
       Shadow[11] := H_SupplyA; Shadow[12] := H_SupplyB;
       Shadow[20] := SP_MinRunS; Shadow[21] := SP_MinOffS; Shadow[22] := SP_MaxFillS; Shadow[23] := SP_NoFlow; Shadow[24] := SP_ShareS; Shadow[25] := SP_LowS;
+    Shadow[26] := SP_LslMM; Shadow[27] := SP_StartMM; Shadow[28] := SP_StopMM; Shadow[29] := SP_HhMM; Shadow[30] := SP_MlPerMmX100;
     ELSE
       (* refused: put the last accepted values back *)
       H_ModeReq := Shadow[1]; H_Priority := Shadow[9];
       SP_MinRunS := Shadow[20]; SP_MinOffS := Shadow[21]; SP_MaxFillS := Shadow[22]; SP_NoFlow := Shadow[23]; SP_ShareS := Shadow[24]; SP_LowS := Shadow[25];
+    SP_LslMM := Shadow[26]; SP_StartMM := Shadow[27]; SP_StopMM := Shadow[28]; SP_HhMM := Shadow[29]; SP_MlPerMmX100 := Shadow[30];
     END_IF;
   END_IF;
 
@@ -449,12 +484,16 @@ PROGRAM WaterStation
         LshhHealthy := LSHH201_Healthy, FillPowered := XV201_Powered, FillCommanded := CmdA,
         SupplyOpen := XV202_Open, CommsOk := Hb200.Ok, Enabled := (H_FillEnA <> 0), Hand := Hand,
         FillingAlone := CmdA AND NOT CmdB AND YS101_Running, FlowMlMin := FT101_MlMin,
-        LowDelayS := SP_LowS, Tick1s := Tick1s, Reset := (H_Reset <> 0));
+        LowDelayS := SP_LowS, LslMM := SP_LslMM, StartMM := SP_StartMM, StopMM := SP_StopMM,
+        HhMM := SP_HhMM, MlPerMm := INT_TO_REAL(SP_MlPerMmX100) / 100.0,
+        Tick1s := Tick1s, Reset := (H_Reset <> 0));
   TankB(LslWet := LSL301_Wet, StartWet := LSL302_Wet, StopWet := LSH301_Wet,
         LshhHealthy := LSHH301_Healthy, FillPowered := XV301_Powered, FillCommanded := CmdB,
         SupplyOpen := XV302_Open, CommsOk := Hb300.Ok, Enabled := (H_FillEnB <> 0), Hand := Hand,
         FillingAlone := CmdB AND NOT CmdA AND YS101_Running, FlowMlMin := FT101_MlMin,
-        LowDelayS := SP_LowS, Tick1s := Tick1s, Reset := (H_Reset <> 0));
+        LowDelayS := SP_LowS, LslMM := SP_LslMM, StartMM := SP_StartMM, StopMM := SP_StopMM,
+        HhMM := SP_HhMM, MlPerMm := INT_TO_REAL(SP_MlPerMmX100) / 100.0,
+        Tick1s := Tick1s, Reset := (H_Reset <> 0));
 
   (* ================= reservoir (floats only since v0.4) ================= *)
   (* LSLL-100 sits in the K1 chain; the chain is open with the E-stop released
@@ -464,7 +503,7 @@ PROGRAM WaterStation
      LSL-100 (38 mm) means water has left the loop: a leak *)
   ResLow(IN := Hb100.Ok AND NOT LSL101_Wet, PT := T#3s);
   ResFloatBad(IN := Hb100.Ok AND LSL101_Wet AND ResLlStop, PT := T#3s);
-  Stored := INT_TO_REAL(TankA.LevelEst + TankB.LevelEst) * TANK_ML_PER_MM;
+  Stored := INT_TO_REAL(TankA.LevelEst + TankB.LevelEst) * INT_TO_REAL(SP_MlPerMmX100) / 100.0;
 
   (* ================= what to fill ================= *)
   IF Mode = 1 AND NOT Hand THEN
@@ -539,10 +578,12 @@ PROGRAM WaterStation
   PumpPermit := (Ilk AND 16#0067) = 16#0000;
 
   (* ================= valve and pump sequencing ================= *)
-  (* an automatic stop waits for the min run time: keep the valves as they are *)
+  (* an automatic stop waits for the min run time: keep the valves as they are,
+     except for a tower already at its fill-stop float (the jar fills ~2 mm/s, so
+     LSHH is only ~8 s above fill stop) *)
   IF CmdPump AND Mode = 1 AND PumpPermit AND SinceChangeS < SP_MinRunS AND NOT ReqPump THEN
-    ReqA := CmdA AND NOT TankA.HighHigh AND Hb200.Ok;
-    ReqB := CmdB AND NOT TankB.HighHigh AND Hb300.Ok;
+    ReqA := CmdA AND NOT TankA.HighHigh AND NOT LSH201_Wet AND Hb200.Ok;
+    ReqB := CmdB AND NOT TankB.HighHigh AND NOT LSH301_Wet AND Hb300.Ok;
     ReqPump := ReqA OR ReqB;
   END_IF;
   (* stop: pump off first, the valves close 1 s later *)

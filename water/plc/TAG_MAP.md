@@ -1,10 +1,11 @@
-# Water station OpenPLC tag map (v0.4, float-only towers)
+# Water station OpenPLC tag map (v0.5, float-only jar towers)
 
 This file is the single source of truth for addresses. The program is
 `water_station.st`, the RTU polling config is `modbus_master.json`, and the Python
 names are in `../software/tags.py`. If they ever disagree, fix them to match this file.
 
-Last change: 2026-12-05. Float-only tower level (Greg), LT-100 and the pump bypass dropped,
+Last change: 2026-12-06. v0.5 screw-lid jar towers: float heights and jar area became
+settings (%MW26-30). Before that: float-only tower level (Greg), LT-100 and the pump bypass dropped,
 FD and LSL-100 added to RTU-100, K-HAND fill path, Greg's scenario 3 picks (beacon, ACK,
 vendor test).
 
@@ -28,7 +29,7 @@ presenter "world" on 5029.
 | RTU | Discrete inputs (FC2) | Input registers (FC4) | Coils (FC15) | Holding register (FC6) |
 |---|---|---|---|---|
 | RTU-100 | 0 HS-101 HAND, 1 HS-101 AUTO, 2 HS-102 LOCAL, 3 K1 chain OK (E-stop, ZS-001 board down, LSLL-100), 4 YS-101 pump running, 5 XS-101 E-stop released and board down, 6 LSL-100 wet (38 mm), 7 FD a fill valve has power | 0 FT-101 mL/min, 1 heartbeat | 0 P-101 run, 1 XA-100 beacon, 2 XA-101 horn (optional) | 0 PLC watchdog |
-| RTU-200 / RTU-300 | 0 LSL-x01 wet (17 mm), 1 XV-x01 fill valve powered, 2 XV-x02 supply valve powered, 3 LSHH-x01 healthy (119 mm float dry), 4 LSL-x02 wet (60 mm, fill start), 5 LSH-x01 wet (103 mm, fill stop) | 0 heartbeat | 0 XV-x01 fill, 1 XV-x02 supply | 0 PLC watchdog |
+| RTU-200 / RTU-300 | 0 LSL-x01 wet (low float, 15 mm), 1 XV-x01 fill valve powered, 2 XV-x02 supply valve powered, 3 LSHH-x01 healthy (115 mm float dry), 4 LSL-x02 wet (45 mm, fill start), 5 LSH-x01 wet (100 mm, fill stop) | 0 heartbeat | 0 XV-x01 fill, 1 XV-x02 supply | 0 PLC watchdog |
 
 RTU failsafe when the PLC watchdog stops changing: RTU-100 turns the pump off after 2 s;
 tank RTUs close the fill valve after 5 s and hold the supply valve where it was.
@@ -62,7 +63,7 @@ registers 100-101, 110, 120.
 | 6 / 7 | UNACK1 / UNACK2 | unacknowledged bits; the horn is on while either is non-zero |
 | 8 | INTERLOCKS | why the pump is held off (list below) |
 | 9 | FILL_TARGET | 0 none, 1 A, 2 B, 3 both |
-| 10 / 11 | BAND_A / BAND_B | 0 below 17 mm, 1 17-60, 2 60-103, 3 103-119, 4 at HH. Frozen by VENDOR_TEST |
+| 10 / 11 | BAND_A / BAND_B | 0 below the low float, 1 low float to fill start, 2 start to stop, 3 stop to HH, 4 at HH. Frozen by VENDOR_TEST |
 | 12 | RES_STATE | 0 OK, 1 LOW (LSL-100), 2 LOW-LOW (LSLL-100), 3 unknown |
 | 13 | FLOW | FT-101 mL/min |
 | 14 | STORED | mL in both towers, estimated from the bands |
@@ -99,9 +100,17 @@ registers 100-101, 110, 120.
 | 1047 | 23 | NO_FLOW | 0-1500 mL/min the pump must reach within 2 s | 400 |
 | 1048 | 24 | SHARE_S | 0-1800: the waiting tower below fill start this long, fill both | 60 |
 | 1049 | 25 | LOW_S | 10-1800: LOW alarm after this long below fill start while calling | 90 |
+| 1050 | 26 | LSL_MM | low float height, mm above the jar floor | 15 |
+| 1051 | 27 | START_MM | fill-start float height | 45 |
+| 1052 | 28 | STOP_MM | fill-stop float height | 100 |
+| 1053 | 29 | HH_MM | high-high float height | 115 |
+| 1054 | 30 | ML_PER_MM_X100 | jar area, mL per mm x 100 (95 mm ID jar = 710) | 710 |
 | 1063 | 39 | INIT_MARK | 12345 once defaults are loaded | |
 
-Fill start (60 mm) and fill stop (103 mm) are float positions, not settings.
+The floats themselves start and stop the fill, so the heights in HR 1050-1054 do not change
+control. They feed the stored-volume, demand and time-to-empty estimates, the flow-mismatch
+limit (twice the biggest band), and the HMI drawing. The v0.5 values are GUESSES until Greg
+measures his jar; put the measured numbers there. They must rise in order (LSL < start < stop < HH).
 
 **Write rules.** The PLC cannot refuse a Modbus write, so it puts refused values back on the
 next scan and the HMI reads back to see it. In LOCAL every request above is put back,
@@ -121,7 +130,7 @@ Tank (ALARMS1, Tank A bits 0-7, Tank B bits 8-15):
 | 3 | HIGH-HIGH | LSHH-x01 tripped, fill valve cut in hardware |
 | 4 | FLOATS DISAGREE | a float wet above a dry one for 3 s, or LSHH made with LSH dry for 0.5 s. Latched until RESET |
 | 5 | COMMS | tank RTU heartbeat stale for 3 s |
-| 6 | FLOW MISMATCH | more than 1.2 L delivered to one tower with no float changing. Latched |
+| 6 | FLOW MISMATCH | more than twice the biggest band (about 780 mL for the v0.5 jar) delivered to one tower with no float changing. Latched |
 | 7 | VALVE | fill valve power does not match the command for 3 s (not in HAND) |
 
 Station (ALARMS2): 0 reservoir LOW (LSL-100 dry, water missing from the loop), 1 reservoir

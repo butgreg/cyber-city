@@ -105,7 +105,7 @@ svg text{font-family:"Segoe UI",system-ui,sans-serif}
   </section>
 
   <section class="live">
-    <h2>Settings (fill start 60 mm and stop 103 mm are float positions)</h2>
+    <h2>Settings (float heights only change estimates and this drawing)</h2>
     <div class="grid2" id="sp"></div>
     <div class="btns"><button id="spApply">Apply</button><button id="spRevert">Revert</button></div>
   </section>
@@ -120,7 +120,9 @@ svg text{font-family:"Segoe UI",system-ui,sans-serif}
 const $ = id => document.getElementById(id);
 let S = {}, spDirty = false;
 const SP = [["min_run","Min run s"],["min_off","Min off s"],["max_fill","Max fill before swap s"],
-  ["no_flow","No-flow trip mL/min"],["share_s","Share after waiting s"],["low_s","Low alarm after s"]];
+  ["no_flow","No-flow trip mL/min"],["share_s","Share after waiting s"],["low_s","Low alarm after s"],
+  ["lsl_mm","Low float LSL-x01 mm"],["start_mm","Fill start float mm"],["stop_mm","Fill stop float mm"],
+  ["hh_mm","High-high float mm"],["ml_per_mm_x100","Jar area, mL per mm x100"]];
 $("sp").innerHTML = SP.map(([k, n]) => `<label>${n} <input id="sp_${k}" type="number"></label>`).join("");
 SP.forEach(([k]) => $("sp_" + k).oninput = () => spDirty = true);
 
@@ -152,12 +154,12 @@ function tte(s) { if (s >= 32767) return "-"; return s >= 60 ? `${Math.floor(s /
 
 // ---- overview drawing
 function tankSvg(x, name, t, tag) {
-  const top = 80, h = 190, max = 130, Y = mm => top + h - Math.max(0, Math.min(max, mm)) / max * h;
-  const bands = [[0, 17], [17, 60], [60, 103], [103, 119], [119, 130]];
+  const sp = S.setpoints, max = sp.hh_mm + 12;
+  const top = 80, h = 190, Y = mm => top + h - Math.max(0, Math.min(max, mm)) / max * h;
+  const bands = [[0, sp.lsl_mm], [sp.lsl_mm, sp.start_mm], [sp.start_mm, sp.stop_mm], [sp.stop_mm, sp.hh_mm], [sp.hh_mm, max]];
   const bad = !t.comms;
-  let g = `<text x="${x + 92}" y="${top + 127}" font-size="13" font-weight="600">${name}</text>`;
-  g += `<rect x="${x + 10}" y="${Y(41)}" width="70" height="${Y(17) - Y(41)}" fill="#e9e3cf"/>`;   // fire reserve
-  g += `<rect x="${x + 10}" y="${Y(17)}" width="70" height="${Y(0) - Y(17)}" fill="#efd9d6"/>`;    // emergency
+  let g = `<text x="${x + 92}" y="${top + 146}" font-size="13" font-weight="600">${name}</text>`;
+  g += `<rect x="${x + 10}" y="${Y(sp.lsl_mm)}" width="70" height="${Y(0) - Y(sp.lsl_mm)}" fill="#efd9d6"/>`;    // emergency
   // the floats only say which band the water is in: fill the band solid up to its floor, hatch the band itself
   const [lo, hi] = bands[t.band] || [0, 0];
   const col = bad ? "#b9c3cf" : "var(--water)";
@@ -165,10 +167,10 @@ function tankSvg(x, name, t, tag) {
   g += `<rect x="${x + 10}" y="${Y(hi)}" width="70" height="${Y(lo) - Y(hi)}" fill="${col}" opacity=".35"/>`;
   g += `<rect x="${x + 10}" y="${top}" width="70" height="${h}" fill="none" stroke="#444" stroke-width="2"/>`;
   // float switches: filled dot = wet
-  [[119, "LSHH", !t.lshh_ok], [103, "LSH stop", t.stop_wet], [60, "LSL start", t.start_wet], [17, "LSL lights", t.lsl_wet]]
-    .forEach(([v, n, wet]) => g += `<circle cx="${x + 84}" cy="${Y(v)}" r="4" fill="${wet ? (v === 119 ? "var(--alarm)" : "#1f4f80") : "#fff"}" stroke="#333"/>` +
+  [[sp.hh_mm, "LSHH", !t.lshh_ok, true], [sp.stop_mm, "LSH stop", t.stop_wet], [sp.start_mm, "LSL start", t.start_wet], [sp.lsl_mm, "LSL lights", t.lsl_wet]]
+    .forEach(([v, n, wet, hh]) => g += `<circle cx="${x + 84}" cy="${Y(v)}" r="4" fill="${wet ? (hh ? "var(--alarm)" : "#1f4f80") : "#fff"}" stroke="#333"/>` +
       `<text x="${x + 91}" y="${Y(v) + 3}" font-size="10" fill="#555">${n} ${v}</text>`);
-  g += `<text x="${x + 92}" y="${top + 143}" font-size="11">${bad ? "no data" : t.band_text}</text>`;
+  g += `<text x="${x + 92}" y="${top + 159}" font-size="11">${bad ? "no data" : t.band_text}</text>`;
   if (t.float_fault) g += `<text x="${x + 45}" y="${top + 14}" text-anchor="middle" font-size="10" fill="var(--alarm)">FLOATS DISAGREE</text>`;
   // fill valve at the top, supply valve at the bottom
   g += `<path d="M ${x + 45} 22 L ${x + 45} ${top}" stroke="#666" stroke-width="3"/>`;
@@ -260,7 +262,7 @@ function drawTrend() {
   const W = r.width, H = r.height, L = 40, R = 90, T = 8, B = 20, span = 900, now = Date.now() / 1000;
   const X = t => L + (t - (now - span)) / span * (W - L - R), Y = v => T + (1 - (v + .5) / 5) * (H - T - B);
   g.font = "11px Segoe UI, sans-serif"; g.fillStyle = "#5b6168"; g.strokeStyle = "#d3d5d1";
-  ["<17", "17-60", "60-103", "103-119", "HH"].forEach((n, v) => { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - R, Y(v)); g.stroke(); g.fillText(n, 2, Y(v) + 4); });
+  ["below LSL", "low", "normal", "full", "HH"].forEach((n, v) => { g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - R, Y(v)); g.stroke(); g.fillText(n, 2, Y(v) + 4); });
   for (let m = 0; m <= 15; m += 5) g.fillText(m ? `-${m} min` : "now", X(now - m * 60) - (m ? 18 : 22), H - 5);
   const tr = S.trend || [];
   g.fillStyle = "rgba(47,111,62,.15)";

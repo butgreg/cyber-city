@@ -1,4 +1,4 @@
-# Cyber City water station: OpenPLC program, simulator and HMI (v0.4)
+# Cyber City water station: OpenPLC program, simulator and HMI (v0.5)
 
 Control software for the Cyber City **water storage and distribution** station: one reservoir
 (T-100) and pump (P-101) fill two sector water towers (T-200 Tank A west, T-300 Tank B east),
@@ -31,7 +31,7 @@ setpoints come from the design doc `../docs/water-system-v0.5.md`; wiring and pi
 
 The program also compiles cleanly with OpenPLC v4's own compiler, STruC++, and the generated C++
 builds with g++ without warnings. `../plc/tests/test_water_station.st` holds 8 unit tests that STruC++
-runs: `strucpp ../plc/water_station.st --test ../plc/tests/test_water_station.st` (8 of 8 pass).
+runs: `strucpp ../plc/water_station.st --test ../plc/tests/test_water_station.st` (9 of 9 pass).
 
 `softplc.py` is a stand-in for OpenPLC so the demo runs anywhere. It uses `st_interp.py`, a small
 Structured Text interpreter written for this project, and the same `modbus_master.json` OpenPLC
@@ -55,13 +55,15 @@ uses. It is not a certified runtime: commissioning happens on real OpenPLC.
 
 ## How the station is controlled
 
-- **Float-only towers** (Greg's call). Each tower has four floats: LSL-x01 at 17 mm (sector
-  lights, emergency floor), LSL-x02 at 60 mm (fill start), LSH-x01 at 103 mm (fill stop) and
-  LSHH-x01 at 119 mm (hard trip of the fill valve). The screen shows which band the water is in.
+- **Float-only towers** (Greg's call) in a screw-lid jar (v0.5). Each tower has four floats:
+  LSL-x01 at 15 mm (sector lights, emergency floor), LSL-x02 at 45 mm (fill start), LSH-x01 at
+  100 mm (fill stop) and LSHH-x01 at 115 mm (hard trip of the fill valve). The heights are settings
+  for the estimates and the drawing; the floats themselves do the control. The screen shows which
+  band the water is in.
   The reservoir has floats only: LSL-100 at 38 mm (alarm) and LSLL-100 at 32 mm (pump trip in K1).
 - **AUTO.** A tower calls for water when its fill-start float goes dry and stops at the fill-stop
-  float. One tower at a time, priority tower first (Tank B by default). If the waiting tower stays
-  below fill start for 60 s (roughly its fire reserve) both fill together. A fill longer than
+  float, even inside the minimum run time. One tower at a time, priority tower first (Tank B by
+  default). If the waiting tower stays below fill start for 60 s, both fill together. A fill longer than
   180 s hands over to the waiting tower.
 - **Valve before pump.** The pump starts only once a fill valve is proven open for 1 s; it stops
   first and the valve closes 1 s later. There is no bypass, so the pump trips if FT-101 does not
@@ -114,9 +116,9 @@ uses. It is not a certified runtime: commissioning happens on real OpenPLC.
 
 ## Assumptions to confirm (marked GUESS in the code)
 
-Pump 1.5 L/min, demand 250 mL/min per sector, no-flow threshold 400 mL/min, 8.9 L in the loop,
-share after 60 s and LOW after 90 s below fill start, 1.2 L flow-mismatch limit, the HMI and vendor
-host addresses, and the RTU failsafe times.
+Jar size and float heights (95 mm ID, floats 15/45/100/115 mm, overflow 125 mm), pump 0.8 L/min,
+demand 150 mL/min per sector, no-flow threshold 400 mL/min, 8.9 L in the loop, share after 60 s and
+LOW after 90 s below fill start, the HMI and vendor host addresses, and the RTU failsafe times.
 
 ## Security note
 

@@ -5,7 +5,7 @@ hands on the model. It is not part of the control system.
 
 Examples:
   python panel.py status
-  python panel.py demand a 400           Tank A sector demand, mL/min at 75 mm (B the same)
+  python panel.py demand a 400           Tank A sector demand, mL/min at 70 mm (B the same)
   python panel.py local on|off           Local/Remote key switch at the pump station
   python panel.py hoa off|hand|auto      Hand-Off-Auto selector
   python panel.py estop on|off           E-stop pressed
@@ -18,7 +18,7 @@ Examples:
   python panel.py offline 100|200|300 on|off   that RTU stops answering
   python panel.py leak 300               lose 300 mL/min from the reservoir (0 stops)
   python panel.py refill                 put the water back and reset the levels
-  python panel.py clear                  remove all faults: AUTO, REMOTE, demand 250/250
+  python panel.py clear                  remove all faults: AUTO, REMOTE, demand 150/150
 """
 
 import sys
@@ -93,8 +93,8 @@ def main(argv):
                     World.LSHH_STUCK):
             wr(reg, 0)
         wr(World.HOA, 2)
-        wr(World.DEMAND_A, 250)
-        wr(World.DEMAND_B, 250)
+        wr(World.DEMAND_A, 150)
+        wr(World.DEMAND_B, 150)
     else:
         print(__doc__)
         return 2

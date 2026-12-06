@@ -125,8 +125,8 @@ class TestAuto(unittest.TestCase):
             highs["a"] = max(highs["a"], rig.plant.a)
             highs["b"] = max(highs["b"], rig.plant.b)
         r.run(1800, check)
-        self.assertGreater(lows["a"], 50)
-        self.assertGreater(lows["b"], 50)
+        self.assertGreater(lows["a"], 30)
+        self.assertGreater(lows["b"], 30)
         self.assertLess(highs["a"], 110)
         self.assertLess(highs["b"], 110)
         self.assertEqual(r.plant.overflowed, 0)
@@ -134,19 +134,19 @@ class TestAuto(unittest.TestCase):
 
     def test_priority_tank_fills_first(self):
         r = Rig()
-        r.plant.a = r.plant.b = 55.0          # both below the 60 mm start
+        r.plant.a = r.plant.b = 40.0          # both below the 45 mm start
         r.run(3)
         self.assertEqual(r.st(Status.FILL_TARGET), 2)   # Tank B is the default priority
         r2 = Rig()
         r2.cmd(Cmd.PRIORITY, 1)
-        r2.plant.a = r2.plant.b = 55.0
+        r2.plant.a = r2.plant.b = 40.0
         r2.run(3)
         self.assertEqual(r2.st(Status.FILL_TARGET), 1)
 
     def test_share_when_waiting_tank_reaches_fire_reserve(self):
         r = Rig()
         r.cmd(Cmd.SHARE_S, 20)
-        r.plant.a, r.plant.b = 40.0, 20.0     # A waits below fill start while B (priority) fills
+        r.plant.a, r.plant.b = 30.0, 20.0     # A waits below fill start while B (priority) fills
         r.run(5)
         self.assertEqual(r.st(Status.FILL_TARGET), 2)
         r.run(18)
@@ -160,7 +160,7 @@ class TestProtection(unittest.TestCase):
         r.cmd(Cmd.MANUAL_FILL_A, 1)
         r.cmd(Cmd.MANUAL_PUMP, 1)
         r.run(120, never_deadheaded)
-        self.assertLess(r.plant.a, 121)
+        self.assertLess(r.plant.a, 117)
         self.assertFalse(r.plant.pump_running)
         self.assertTrue(r.st(Status.UNACK1) >> 3 & 1)    # HH was raised (it clears as the tank drains)
 
@@ -172,12 +172,12 @@ class TestProtection(unittest.TestCase):
         r.world(World.DEMAND_A, 0)
         r.cmd(Cmd.FILL_ENABLE_B, 0)
         r.run(240)
-        self.assertLessEqual(r.plant.a, 131)
+        self.assertLessEqual(r.plant.a, 126)
 
     def test_pump_fail_to_start_latches_until_reset(self):
         r = Rig()
         r.world(World.PUMP_FAIL, 1)
-        r.plant.a = 50.0
+        r.plant.a = 40.0
         r.run(12)
         self.assertTrue(r.alarm2(5))
         self.assertEqual(r.st(Status.PUMP_STATE), 3)
@@ -191,7 +191,7 @@ class TestProtection(unittest.TestCase):
     def test_stuck_fill_valve_trips_on_no_flow_within_2s(self):
         r = Rig()
         r.world(World.FILL_STUCK, 4 | 2)
-        r.plant.a = 50.0
+        r.plant.a = 40.0
         ran = {"s": 0.0}
 
         def check(rig):
@@ -264,7 +264,7 @@ class TestCommsAndModes(unittest.TestCase):
 
     def test_remote_off_stops_everything(self):
         r = Rig()
-        r.plant.a = 50.0
+        r.plant.a = 40.0
         r.run(5)
         self.assertTrue(r.plant.pump_running)
         r.cmd(Cmd.MODE_REQUEST, 0)
@@ -299,7 +299,7 @@ class TestIntegrity(unittest.TestCase):
     def test_beacon_stays_on_while_alarm_active_ack_only_silences(self):
         r = Rig()
         r.world(World.PUMP_FAIL, 1)
-        r.plant.a = 50.0
+        r.plant.a = 40.0
         r.run(12)
         self.assertTrue(r.alarm2(5))
         self.assertNotEqual(r.st(Status.UNACK2), 0)
@@ -317,7 +317,7 @@ class TestIntegrity(unittest.TestCase):
 
     def test_stop_float_stuck_wet_below_start_is_a_float_fault(self):
         r = Rig()
-        r.plant.a = 40.0
+        r.plant.a = 30.0
         r.world(World.STOP_STUCK_WET, 2)
         r.run(6)
         self.assertTrue(r.alarm_tank("A", 4))
@@ -326,17 +326,17 @@ class TestIntegrity(unittest.TestCase):
     def test_stop_float_stuck_dry_caught_at_high_high(self):
         r = Rig()
         r.cmd(Cmd.FILL_ENABLE_B, 0)
-        r.plant.a = 55.0
+        r.plant.a = 40.0
         r.world(World.STOP_STUCK_DRY, 2)
         r.run(90)
-        self.assertLess(r.plant.a, 121)
+        self.assertLess(r.plant.a, 117)
         self.assertTrue(r.alarm_tank("A", 4) or r.alarm_tank("A", 6))
         self.assertTrue(r.st(Status.UNACK1) & 0x08)       # HH was raised
 
     def test_low_alarm_when_below_fill_start_too_long(self):
         r = Rig()
         r.world(World.PUMP_FAIL, 1)
-        r.plant.a = 58.0
+        r.plant.a = 43.0
         r.run(100)
         self.assertTrue(r.alarm_tank("A", 1))
 
@@ -352,7 +352,7 @@ class TestIntegrity(unittest.TestCase):
         # K-FD in the HAND leg: no fill valve powered, no pump (there is no bypass)
         r = Rig()
         r.world(World.HOA, 1)
-        r.plant.a = r.plant.b = 121.0
+        r.plant.a = r.plant.b = 117.0
         r.run(3)
         self.assertFalse(r.plant.pump_running)
 

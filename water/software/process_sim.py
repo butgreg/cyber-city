@@ -12,7 +12,7 @@ Hard-wired behaviour modelled here, because it is wiring, not software:
   * HOA OFF: pump cannot run. HAND: pump runs without the PLC. AUTO: the PLC's coil runs it.
   * Each LSHH float drops relay K-201/K-301 and cuts its tank's fill-valve coil.
   * No pump bypass (v0.4): with no fill valve open the pump dead-heads and FT-101 reads 0.
-  * Each tank overflows at 130 mm back to the reservoir. The reservoir has floats only.
+  * Each tank overflows at 125 mm back to the reservoir. The reservoir has floats only.
 
 RTU firmware behaviour (comms-loss failsafe, v0.3):
   * RTU-100: pump coil off if the PLC watchdog stops changing for 2 s.
@@ -37,18 +37,18 @@ from tags import (N_R100, N_TANK, RES_LSL_MM, RES_LSLL_MM, RES_ML_PER_MM, RTU_PO
 
 log = logging.getLogger("sim")
 
-# Hydraulics (v0.4 design numbers; GUESSES until the bench test)
-PUMP_DELIVERY_ML_MIN = 1500.0   # throttled delivery with a fill valve open
+# Hydraulics (v0.5 design numbers; GUESSES until the bench test)
+PUMP_DELIVERY_ML_MIN = 800.0    # throttled delivery with a fill valve open
 SPLIT_A = 0.55                  # share to Tank A when both fill valves are open (uneven on purpose)
 TOTAL_WATER_ML = 8900.0         # in the loop (no line hold-up modelled)
 PUMP_DRY_MM = 25.0              # below this the pump sucks air
-DEMAND_REF_MM = 75.0            # needle valves set at this level
+DEMAND_REF_MM = 70.0            # needle valves set at this level
 FLOAT_HYST_MM = 1.0
 
 
 class World:
     """Presenter knobs (holding registers on port 5029)."""
-    DEMAND_A = 0        # mL/min at 75 mm (needle valve setting)
+    DEMAND_A = 0        # mL/min at 70 mm (needle valve setting)
     DEMAND_B = 1
     SEL_LOCAL = 2       # 1 = LOCAL
     HOA = 3             # 0 OFF, 1 HAND, 2 AUTO
@@ -99,7 +99,7 @@ class Rtu:
 class Plant:
     def __init__(self, speed: float):
         self.speed = speed
-        self.a = 70.0                   # tank levels, mm
+        self.a = 70.0                   # tank levels, mm (v0.5 jar)
         self.b = 70.0
         self.res = (TOTAL_WATER_ML - (self.a + self.b) * TANK_ML_PER_MM) / RES_ML_PER_MM
         self.overflowed = 0.0
@@ -109,8 +109,8 @@ class Plant:
         self.floats = {}
         self.world = ProcessImage(n_co=1, n_di=1, n_hr=World.N_HR, n_ir=World.N_IR)
         w = self.world.hr
-        w[World.DEMAND_A] = 250
-        w[World.DEMAND_B] = 250
+        w[World.DEMAND_A] = 150
+        w[World.DEMAND_B] = 150
         w[World.HOA] = 2
         self.rtus = {100: Rtu(100, ProcessImage(**N_R100), 2.0),
                      200: Rtu(200, ProcessImage(**N_TANK), 5.0),

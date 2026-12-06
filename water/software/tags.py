@@ -130,6 +130,11 @@ class Cmd(IntEnum):
     NO_FLOW = 23        # mL/min the pump must reach within 2 s
     SHARE_S = 24        # waiting tower below fill start this long: fill both
     LOW_S = 25          # LOW alarm: below fill start this long while calling
+    LSL_MM = 26         # float heights (mm) and vessel area: estimates and HMI drawing only
+    START_MM = 27
+    STOP_MM = 28
+    HH_MM = 29
+    ML_PER_MM_X100 = 30
 
 
 N_CMD = 40
@@ -154,19 +159,16 @@ STATION_ALARMS = ["Reservoir low (LSL-100): water missing from the loop",
                   "HMI communications lost"]
 INTERLOCKS = ["E-stop / board up / LSLL", "Reservoir low-low", "Pump tripped (reset required)",
               "No fill valve proven open", "Anti-short-cycle timer", "No pump station comms", "HOA not in AUTO"]
-BANDS = ["below 17 mm (emergency)", "17-60 mm (low)", "60-103 mm (normal)",
-         "103-119 mm (full)", "HIGH-HIGH (119 mm)"]
-BAND_MM = [8, 38, 82, 111, 122]   # representative level per band, for drawing
+BANDS = ["empty (below low float)", "low (below fill start)", "normal", "full (above fill stop)", "HIGH-HIGH"]
 RES_STATES = ["OK", "LOW", "LOW-LOW", "unknown"]
 
-# Geometry (v0.4 design: round towers, 130 mm ID liner; 100 % = 119 mm = 1.58 L)
-TANK_ML_PER_MM = 13.27      # pi * 6.5 cm ^ 2
+# Geometry (v0.5 design: screw-lid jar, 95 mm ID; GUESS until Greg measures it)
+TANK_ML_PER_MM = 7.1        # ~71 cm2
 RES_ML_PER_MM = 120.0       # 40 x 30 cm tub
-TANK_OVERFLOW_MM = 130
-TANK_HH_MM = 119
-TANK_FULL_MM = 119
-TANK_LSL_MM = 17
-TANK_START_MM = 60
-TANK_STOP_MM = 103
+TANK_OVERFLOW_MM = 125      # standpipe top
+TANK_HH_MM = 115
+TANK_LSL_MM = 15
+TANK_START_MM = 45
+TANK_STOP_MM = 100
 RES_LSL_MM = 38
 RES_LSLL_MM = 32

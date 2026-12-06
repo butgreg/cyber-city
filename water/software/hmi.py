@@ -24,7 +24,7 @@ from pathlib import Path
 
 from pymodbus.client import ModbusTcpClient
 
-from tags import (BAND_MM, BANDS, COIL_RTU, DI_RTU, INTERLOCKS, MW_BASE, N_CMD, N_STATUS, PLC_PORT,
+from tags import (BANDS, COIL_RTU, DI_RTU, INTERLOCKS, MW_BASE, N_CMD, N_STATUS, PLC_PORT,
                   RES_STATES, STATION_ALARMS, TANK_ALARMS, Cmd, Mode, R100CO, R100DI, Status, TankCO,
                   TankDI)
 
@@ -34,7 +34,9 @@ TREND_S = 900
 POLL_S = 0.5
 PUMP_STATES = ["STOPPED", "STARTING", "RUNNING", "TRIPPED"]
 SETPOINTS = {"min_run": Cmd.MIN_RUN_S, "min_off": Cmd.MIN_OFF_S, "max_fill": Cmd.MAX_FILL_S,
-             "no_flow": Cmd.NO_FLOW, "share_s": Cmd.SHARE_S, "low_s": Cmd.LOW_S}
+             "no_flow": Cmd.NO_FLOW, "share_s": Cmd.SHARE_S, "low_s": Cmd.LOW_S,
+             "lsl_mm": Cmd.LSL_MM, "start_mm": Cmd.START_MM, "stop_mm": Cmd.STOP_MM, "hh_mm": Cmd.HH_MM,
+             "ml_per_mm_x100": Cmd.ML_PER_MM_X100}
 
 
 def s16(v: int) -> int:
@@ -108,7 +110,6 @@ class Station:
             return {
                 "band": band,
                 "band_text": BANDS[band],
-                "level": BAND_MM[band],
                 "tte": st[tte_reg],
                 "demand": st[dem_reg],
                 "float_fault": bool(st[Status.FLOAT_FAULT] >> (shift // 8) & 1),
