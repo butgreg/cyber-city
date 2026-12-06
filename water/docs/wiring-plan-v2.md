@@ -2,6 +2,8 @@
 
 # Water Station Wiring Plan and Parts List (v2, three tanks)
 
+> **Controller superseded (6 Dec 2026).** The Raspberry Pi with OpenPLC and the three ESP32 RTUs are replaced by three CLICK PLUS PLCs. The controller-side wiring, pin assignments, OpenPLC slave map and parts changes are in `click-wiring-v0.1.md`. The field wiring in this doc (supply, fuses, K1 chain, HAND, K-FD, LSHH relays, valves, floats, lamps, lights, cables) still holds; read "RTU relay CH1/CH2" as the interposing relays and "RTU box" as the tower junction box.
+
 Dec 5, 2026 · @Gregory
 
 ## Summary and key decisions

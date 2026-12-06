@@ -15,7 +15,7 @@ Examples:
   python panel.py fault hh a on|off      LSHH-201 stuck dry (hardware backstop fails)
   python panel.py fault stopdry a on|off fill-stop float LSH-201 stuck dry
   python panel.py fault stopwet a on|off fill-stop float LSH-201 stuck wet
-  python panel.py offline 100|200|300 on|off   that RTU stops answering
+  python panel.py offline 100|200|300 on|off   pull that PLC's network cable (it keeps running)
   python panel.py leak 300               lose 300 mL/min from the reservoir (0 stops)
   python panel.py refill                 put the water back and reset the levels
   python panel.py clear                  remove all faults: AUTO, REMOTE, demand 150/150
@@ -66,7 +66,7 @@ def main(argv):
               f"E-stop {hr[World.ESTOP]} | board up {hr[World.BOARD_UP]} | leak {hr[World.LEAK_ML_MIN]} mL/min")
         print(f"faults: pump {hr[World.PUMP_FAIL]} valve {hr[World.FILL_STUCK]} hh {hr[World.LSHH_STUCK]} "
               f"stopdry {hr[World.STOP_STUCK_DRY]} stopwet {hr[World.STOP_STUCK_WET]} offline {hr[World.OFFLINE]}"
-              "  (masks: 1 RTU-100, 2 Tank A, 4 Tank B)")
+              "  (masks: 1 PLC-100, 2 PLC-200 Tank A, 4 PLC-300 Tank B)")
     elif cmd == "demand":
         wr(World.DEMAND_A if args[0].lower() == "a" else World.DEMAND_B, int(args[1]))
     elif cmd == "local":

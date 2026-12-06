@@ -29,8 +29,9 @@ These match `water/plc/TAG_MAP.md` and the scenario script.
 | 172.16.3.1 | Gateway on the router (also where the vendor rule lives) |
 | 172.16.3.20 | HMI running `hmi.py`: a VM on the Proxmox host (see Hypervisor below), or the presenter laptop if there is no hypervisor (**GUESS** in the water docs; this plan adopts it) |
 | 172.16.3.21 | Optional touchscreen operator panel: the salvaged Pi and 7 in screen at the board's front-right corner, facing the audience, with a kiosk browser on the HMI (proposed 6 Dec 2026; Pi model still to check, a Pi 2 or 3 is enough for a kiosk) |
-| 172.16.3.50 | OpenPLC controller (Pi) |
-| 172.16.3.51 to .53 | RTU-100, RTU-200, RTU-300 (ESP32) |
+| 172.16.3.50 | PLC-100: CLICK PLUS controller and pump station I/O |
+| 172.16.3.51 | Unused (was RTU-100; its I/O is on PLC-100) |
+| 172.16.3.52, .53 | PLC-200 (Tank A) and PLC-300 (Tank B), CLICK PLUS tower PLCs |
 | none | Monitoring sensor (Zeek and Suricata VM) on the switch mirror port, no IP on this subnet |
 | 10.99.0.50 | Vendor remote-support host for scenarios 2 and 3 (a VM), behind EdgeRouter X #2 and the vendor rule, off by default (**GUESS**) |
 
@@ -41,7 +42,7 @@ These match `water/plc/TAG_MAP.md` and the scenario script.
 | `.1` | Gateway |
 | `.20` to `.29` | HMIs and operator panels |
 | `.50` | Main controller |
-| `.51` to `.69` | Field devices: RTUs, I/O boards |
+| `.51` to `.69` | Field devices: field PLCs, RTUs, I/O boards |
 | `.100` to `.199` | DHCP pool for lab laptops (off during demos) |
 | `.200` to `.249` | Planted scenario hosts (a rogue device on the OT network) |
 
@@ -50,8 +51,8 @@ These match `water/plc/TAG_MAP.md` and the scenario script.
 | From | To | Port | Why |
 |---|---|---|---|
 | HMI .20 (and panel .21) | Controller .50 | TCP 502 | Supervision and operator commands |
-| Controller .50 | RTUs .51-.53 | TCP 502 | Polling |
-| Engineering VM 172.16.99.30 | Controller .50, RTUs .51-.53 | OpenPLC web UI, firmware upload | Programming; blocked during demos unless a scenario needs it |
+| Controller .50 | Tower PLCs .52, .53 | TCP 502 | Send/Receive (PLC-100 is a Modbus client of the towers) |
+| Engineering VM 172.16.99.30 | PLCs .50, .52, .53 | CLICK Programming Software (ports to confirm) | Programming; blocked during demos unless a scenario needs it |
 | Management 172.16.99.0/24 | Switch, routers, Proxmox | Their admin interfaces | Device administration (see Management VLAN). Nothing on VLAN 30 or the vendor side can reach this subnet |
 | Vendor 10.99.0.50 | Controller .50 | TCP 502 | **Off by default.** Switched on only for scenarios 2 and 3 |
 | Anything | Internet | none | The demo network is never connected to venue or home Wi-Fi |
@@ -67,12 +68,11 @@ EdgeRouter X**. That covers the router and switch, so the concept's travel route
 | EdgeRouter X #1 | OT gateway `172.16.3.1` and firewall, VLAN 30, vendor rule | EdgeOS does VLANs and firewall rules. Its uplink port goes to the vendor side |
 | EdgeRouter X #2 | "Vendor site" router for `10.99.0.0/24`, in front of the vendor host | Makes scenarios 2 and 3 a real remote connection crossing a router, not a laptop on the same wire. A spare if not needed |
 | Ubiquiti switch | Access switch for VLAN 30, mirror port to the monitoring sensor | **Model still to confirm**: port count, port mirroring and 802.1Q trunks |
-| Wi-Fi access point | WPA2 network for the three RTUs, bridged onto VLAN 30 | Already part of Cyber City; model to confirm from the equipment inventory |
 
-- Port count with the hypervisor: EdgeRouter X #1, EdgeRouter X #2, the OpenPLC Pi, the Proxmox
-  trunk and the mirror port take 5, the RTUs' Wi-Fi access point takes 1 and the kiosk panel takes 1 if wired, so up to 7.
-  The RTUs are on Wi-Fi (decided 6 Dec 2026): their access point is bridged onto VLAN 30, so the
-  mirror port still sees their traffic. Wired RTUs would take 3 more ports.
+- Port count with the hypervisor: EdgeRouter X #1, EdgeRouter X #2, the three CLICK PLCs, the
+  Proxmox trunk and the mirror port take 7, and the kiosk panel takes 1 if wired, so up to 8. The
+  PLCs are wired (6 Dec 2026), so no Wi-Fi access point is needed on VLAN 30, and the mirror must
+  cover all three PLC ports.
 - **Before reusing the legacy units, back up their configs**, then copy only the VLAN numbers and
   subnets into this file: they should settle the **GUESS** rows below. Don't commit the config files,
   since they hold the old admin passwords and keys. Then factory-reset each unit and set new
@@ -94,18 +94,16 @@ attack stays armed.
 | HMI (`hmi.py`) | VLAN 30 | 172.16.3.20 |
 | Monitoring: Zeek and Suricata, or Security Onion | Mirror-port NIC (no IP) + management | 172.16.99.40 for its web UI |
 | Vendor/attacker host for scenarios 2 and 3 | VLAN 90, to EdgeRouter X #2 | 10.99.0.50 |
-| Engineering workstation (OpenPLC editor, ESP32 firmware builds) | Management | 172.16.99.30 |
+| Engineering workstation (CLICK Programming Software, Windows) | Management | 172.16.99.30 |
 | LLM jump host: the only place LLM tools reach devices from | Management | 172.16.99.11 |
-| Simulator lab: soft PLC, `process_sim.py` and an HMI for classmates working without the board | `sim-lab` bridge with no physical uplink | Any; it can't reach the board |
+| Simulator lab: emulated CLICKs (`clickplc.py`), `process_sim.py` and an HMI for classmates working without the board | `sim-lab` bridge with no physical uplink | Any; it can't reach the board |
 
-Stays on real hardware: the ESP32 RTUs with their relays, floats and hard-wired interlocks (the
-safety layer must not depend on a laptop), both EdgeRouter X, the switch and the kiosk panel.
+Stays on real hardware: the three CLICK PLCs with their relays, floats and hard-wired interlocks
+(the safety layer must not depend on a laptop), both EdgeRouter X, the switch and the kiosk panel.
 
-**OpenPLC: a Pi, recommended, or a VM.** In a VM it saves the new Pi 4 (the water build drops from
-about $388 to about $328), and the loss-of-supervision demo still works because closing the HMI VM
-leaves the PLC VM running. On its own Pi it is a real box the audience can point at, and the water
-station keeps running when the hypervisor reboots or another project overloads it. This plan keeps
-`172.16.3.50` on a Pi; a VM would take the same address.
+**Controller on real hardware.** The controller is PLC-100, a donated CLICK PLUS (decided 6 Dec
+2026), so no Pi or controller VM is needed. Closing the HMI VM leaves the PLCs running, so the
+loss-of-supervision demo still works.
 
 ### Host hardware
 
@@ -163,13 +161,13 @@ commit it; copy only addresses and VLAN numbers into this file.
 
 ## Open items
 
-- [x] ~~Wired or Wi-Fi RTUs?~~ Wi-Fi, with their own access point on VLAN 30 (settled 6 Dec 2026).
+- [x] ~~Wired or Wi-Fi RTUs?~~ Replaced by three wired CLICK PLCs (settled 6 Dec 2026).
 - [x] ~~Is the legacy pfSense box or Ubiquiti switch still around?~~ The Ubiquiti switch and two
       EdgeRouter X are (6 Dec 2026). The pfSense box isn't needed for v1.
 - [ ] Which Ubiquiti switch model is it, and does it support port mirroring and 802.1Q VLAN trunks?
-      With the hypervisor it needs up to 7 ports.
+      With the hypervisor it needs up to 8 ports.
 - [ ] Hypervisor: agreed by the group? Which machine (a laptop with 32 GB and two wired ports, or a
       mini PC)?
-- [ ] OpenPLC on its own Pi (recommended) or in a VM?
+- [x] ~~OpenPLC on its own Pi or in a VM?~~ Neither: the controller is a CLICK PLUS (6 Dec 2026).
 - [ ] Do the legacy VLAN numbers, and the sectors behind `172.16.1.0/24` and `172.16.2.0/24`, match
       the EdgeRouter and switch configs or the legacy CyberRange PDF?

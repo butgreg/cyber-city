@@ -2,6 +2,8 @@
 
 # Water System v0.5: Main Reservoir and Sector Tanks
 
+> **Controller update (6 Dec 2026).** The ESP32 RTUs and the OpenPLC controller in this doc are replaced by three CLICK PLUS PLCs: PLC-100 at the pump station (controller and pump station I/O, 172.16.3.50), PLC-200 and PLC-300 for the towers (.52, .53). Read "RTU-x00" as the I/O of that site's PLC. I/O addresses are in `water/plc/TAG_MAP.md`; wiring in `click-wiring-v0.1.md`. Hydraulics, floats, setpoints and protection layers are unchanged.
+
 2026-12-05 · Draft for review. Anything marked **GUESS** needs a measurement or a decision.
 
 Changed on 6 Dec 2026: the Critical and High findings of the [hardware damage-risk review](https://claude.ai/artifact/RzteZV6xBWzDnBtrzJPq49) and its simple Medium ones are folded into the sections below: jar fittings, leak test, retained roof and float layout checks (v0.5), valve houses (v0.4), layout and lifting rules, control philosophy, layers of protection and commissioning tests. Wiring changes are in the wiring plan; control changes are in `water/plc/` (TAG_MAP.md). In the simulator, a fill tube pulled off at a valve house now spills about 0.7 L instead of 4.8 L, and the pump does not restart. Still open: M1, a bench flow test of one valve and the pump before buying the rest, and M2, a pump sump with LSLL-100 set 10 mm above the level where the pump first draws air.
@@ -205,7 +207,7 @@ All four solenoids are the same 12 V normally closed, direct-acting, zero-pressu
 
 ## Instruments and I/O by site
 
-Each site is its own RTU (an ESP32 running Modbus TCP), as real tank sites are remote telemetry sites. **GUESS:** an ESP32 for each site. Each tank RTU is in a small box screwed to the underside of the plywood below its tower, never under a water sleeve. Its roughly 10 conductors to the tower and valve house then lift with the board, and only the pump station feeds cross the hinge.
+Each site has its own CLICK PLUS PLC on Modbus TCP, as real tank sites are remote telemetry sites (decided 6 Dec 2026; the earlier design used ESP32 RTUs). The three PLCs sit in one control panel beside the reservoir. Each tower keeps a small junction box under the plywood below it, never under a water sleeve, with its fuses and relays; a Cat5e signal cable runs from the box to its PLC.
 
 ### RTU-100: pump station (at the reservoir)
 
@@ -259,7 +261,7 @@ Totals: 3 ultrasonic sensors, 5 floats, 4 solenoid valves (about 1.1 A each), 1 
 - Flow mismatch: delivered water, net of that tower's demand, passes 1.5 times the biggest fill band without the fill-stop float making.
 - Reservoir low: LSL-100 dry for 3 s.
 - K1 chain dropped: E-stop, board up, LSLL-100 or a wet drip tray.
-- Fail to start, and RTU-100 losing the master (local failsafe: pump off).
+- Fail to start.
 
 **Tower interlocks.** LSHH wet closes that fill valve in software. The float has already cut it in hardware through K-201 or K-301.
 
@@ -272,9 +274,9 @@ Totals: 3 ultrasonic sensors, 5 floats, 4 solenoid valves (about 1.1 A each), 1 
 
 | Lost link | Behaviour |
 |---|---|
-| Tank RTU loses the master (5 s) | Closes its fill valve and holds its supply valve as-is (fail-last). The HH float still protects it |
-| Pump RTU loses the master (2 s) | Pump off. An operator can still run it in HAND |
-| Master loses a tank RTU | Alarm; that tank counts as not calling. Optional scenario knob: a "fill on timer" fallback (real utilities do this, and it can overflow a tank) |
+| Tower PLC loses PLC-100 (5 s) | Closes its fill valve and holds its supply valve as-is (fail-last). The HH float still protects it. With no fill valve powered, K-FD stops the pump |
+| A PLC in STOP or unpowered | All its relay outputs off: valves closed, pump off. An operator can still run the pump in HAND |
+| PLC-100 loses a tower PLC (3 s) | Alarm; that tank counts as not calling. Optional scenario knob: a "fill on timer" fallback (real utilities do this, and it can overflow a tank) |
 
 **Calculated values for the HMI:** time to emergency floor for each sector at the current demand. Optionally, water age (turnover) per tank.
 
@@ -296,10 +298,10 @@ Totals: 3 ultrasonic sensors, 5 floats, 4 solenoid valves (about 1.1 A each), 1 
 
 | Device | Address |
 |---|---|
-| Controller / master | 172.16.3.50 |
-| RTU-100 (pump station) | 172.16.3.51 |
-| RTU-200 (Tank A) | 172.16.3.52 |
-| RTU-300 (Tank B) | 172.16.3.53 |
+| PLC-100: controller and pump station | 172.16.3.50 |
+| (unused, was RTU-100) | 172.16.3.51 |
+| PLC-200 (Tank A) | 172.16.3.52 |
+| PLC-300 (Tank B) | 172.16.3.53 |
 | HMI | On ICS VLAN 50 (172.16.0.0/24) |
 
 This conflicts with the 192.168.50.x draft in the scenario script, so record the choice in the repo's `network/` folder.
@@ -331,7 +333,7 @@ Ways to cut cost:
 4. **Slope check:** pour water into each return at the tower end and watch it reach the reservoir with no standing water under the board.
 5. **Leak test:** run each line for 30 minutes with towels under the valve houses and the reservoir.
 6. **Overflow capacity:** with the tower on a tray on the table, never on the board, open HV-101 fully, jumper LSHH (tag the jumper) and hold HAND. Confirm the overflow keeps up with the pump. Remove the jumper afterwards.
-7. **HH trip:** lift each HH float and confirm its fill valve closes while the RTU still commands it open.
+7. **HH trip:** lift each HH float and confirm its fill valve closes while the PLC still commands it open.
 8. **Dry-run and leak trips:** lower the reservoir and confirm LSLL-100 stops the pump in AUTO and in HAND. Lift each drip-tray float and confirm the same. Each time, confirm the pump stays off until RESET or HOA to OFF.
 9. **HAND:** release HAND and confirm the switch springs back to OFF and the pump stops.
 10. **Valve heat:** after 30 minutes with a supply valve open, measure the coil and the cover; stop if the print passes about 60 °C.

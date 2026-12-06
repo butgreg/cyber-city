@@ -215,7 +215,7 @@ function render() {
   const ban = $("banner");
   const lost = ok ? ["rtu100", "A", "B"].filter(k => k === "rtu100" ? !S.rtu100 : !S[k].comms) : [];
   if (!ok) { ban.style.display = "block"; ban.textContent = "NO DATA FROM THE PLC" + (S.stale_s != null ? ` for ${S.stale_s} s: values shown are stale` : ""); }
-  else if (lost.length) { ban.style.display = "block"; ban.textContent = "PLC HAS LOST: " + lost.map(k => k === "rtu100" ? "pump station RTU-100" : `Tank ${k} RTU`).join(", ") + ". Those values are not live."; }
+  else if (lost.length) { ban.style.display = "block"; ban.textContent = "PLC HAS LOST: " + lost.map(k => k === "rtu100" ? "pump station I/O" : `Tank ${k} tower PLC`).join(", ") + ". Those values are not live."; }
   else ban.style.display = "none";
   $("clock").textContent = new Date().toLocaleTimeString();
   if (S.A === undefined) return;

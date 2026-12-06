@@ -1,11 +1,14 @@
-"""Simulated three-tank water system (v0.3) with its three RTUs.
+"""Simulated three-tank water system with the field wiring of its three CLICK PLCs.
 
-Stands in for the physical model and the three ESP32 RTUs:
+Stands in for the physical model. Each "field I/O" image is the copper at one PLC
+(its input terminals and relay outputs), not a network device:
 
-  RTU-100 (pump station)  port 5021   reservoir T-100, pump P-101, FT-101, HOA/Local, E-stop
-  RTU-200 (Tank A, west)  port 5022   T-200, XV-201 fill, XV-202 supply, LSL/LSHH floats
-  RTU-300 (Tank B, east)  port 5023   T-300, XV-301 fill, XV-302 supply, LSL/LSHH floats
-  WORLD                   port 5029   presenter knobs and the true levels (see panel.py)
+  PLC-100 field I/O  port 5021   pump station: reservoir T-100, pump P-101, FT-101, HOA/Local, E-stop
+  PLC-200 field I/O  port 5022   Tank A (west): T-200, XV-201 fill, XV-202 supply, floats
+  PLC-300 field I/O  port 5023   Tank B (east): T-300, XV-301 fill, XV-302 supply, floats
+  WORLD              port 5029   presenter knobs and the true levels (see panel.py)
+
+clickplc.py (the emulated PLCs) reads and writes these images; the HMI never does.
 
 Hard-wired behaviour modelled here, because it is wiring, not software:
   * K1 chain: E-stop released, board down and LSLL-100 float wet, in series with the pump.
@@ -14,9 +17,10 @@ Hard-wired behaviour modelled here, because it is wiring, not software:
   * No pump bypass (v0.4): with no fill valve open the pump dead-heads and FT-101 reads 0.
   * Each tank overflows at 125 mm back to the reservoir. The reservoir has floats only.
 
-RTU firmware behaviour (comms-loss failsafe, v0.3):
-  * RTU-100: pump coil off if the PLC watchdog stops changing for 2 s.
-  * Tank RTUs: fill valve closed after 5 s; supply valve holds its position (fail-last).
+PLC stopped or dead: a CLICK turns its outputs off in STOP. The PLC side writes a
+changing count to holding register 0 of its image every scan; if it stops for 1 s, every
+output of that site drops. (Loss of the network between PLC-100 and a tower is handled
+by the tower PLC's own ladder, not here.)
 
 Run:  python process_sim.py      (--speed 4 runs the water 4x faster)
 """
@@ -59,11 +63,11 @@ class World:
     PUMP_FAIL = 6       # 1 = pump will not run
     LEAK_ML_MIN = 7     # water lost from the reservoir
     REFILL = 8          # write 1: restore the inventory
-    OFFLINE = 9         # bitmask: 1 RTU-100, 2 RTU-200, 4 RTU-300 stop answering
+    OFFLINE = 9         # bitmask: 1 PLC-100, 2 PLC-200, 4 PLC-300 network cable pulled (clickplc.py)
     STOP_STUCK_DRY = 10  # bitmask: 2 LSH-201, 4 LSH-301 fill-stop float stuck dry
     STOP_STUCK_WET = 11  # bitmask: 2 LSH-201, 4 LSH-301 fill-stop float stuck wet
     FILL_LEAK = 12      # bitmask: 2 Tank A, 4 Tank B fill tube off at the valve house (water spills)
-    PUMP_WELDED = 13    # 1 = RTU-100 relay CH1 welded closed (pump commanded on whatever the PLC says)
+    PUMP_WELDED = 13    # 1 = pump interposing relay KP-101 welded closed (pump commanded whatever the PLC says)
     FILL_STUCK = 14     # bitmask: 2 XV-201, 4 XV-301 will not open
     LSHH_STUCK = 15     # bitmask: 2 LSHH-201, 4 LSHH-301 stuck dry (backstop fails)
     N_HR = 16
@@ -94,7 +98,7 @@ class Rtu:
             self.last_wd, self.last_wd_change = wd, now
         lost = now - self.last_wd_change > self.wd_timeout
         if lost != self.failsafe:
-            log.warning("RTU-%d: PLC watchdog %s", self.site, "LOST, failsafe" if lost else "back")
+            log.warning("PLC-%d: %s", self.site, "stopped, outputs off" if lost else "running again")
         self.failsafe = lost
         return lost
 
@@ -116,9 +120,9 @@ class Plant:
         w[World.DEMAND_A] = 150
         w[World.DEMAND_B] = 150
         w[World.HOA] = 2
-        self.rtus = {100: Rtu(100, ProcessImage(**N_R100), 2.0),
-                     200: Rtu(200, ProcessImage(**N_TANK), 5.0),
-                     300: Rtu(300, ProcessImage(**N_TANK), 5.0)}
+        self.rtus = {100: Rtu(100, ProcessImage(**N_R100), 1.0),
+                     200: Rtu(200, ProcessImage(**N_TANK), 1.0),
+                     300: Rtu(300, ProcessImage(**N_TANK), 1.0)}
         self.rtus[200].image.co[TankCO.SUPPLY_OPEN] = True
         self.rtus[300].image.co[TankCO.SUPPLY_OPEN] = True
         self.pump_running = False
@@ -144,9 +148,6 @@ class Plant:
         if w[World.REFILL]:
             self.refill()
             w[World.REFILL] = 0
-        for site, rtu in self.rtus.items():
-            if rtu.server:
-                rtu.server.offline = bool(w[World.OFFLINE] & {100: 1, 200: 2, 300: 4}[site])
 
         r100, r200, r300 = (self.rtus[s] for s in (100, 200, 300))
         # ---- floats and hard-wired chain
@@ -160,16 +161,17 @@ class Plant:
             healthy = lvl < TANK_HH_MM - (0 if healthy else FLOAT_HYST_MM)
             self.lshh_ok[site] = healthy or bool(stuck)
 
-        # ---- RTU outputs (with RTU failsafe)
-        pump_coil = (r100.image.co[R100CO.P101_RUN] and not r100.watchdog(now)) or bool(w[World.PUMP_WELDED])
+        # ---- PLC relay outputs (all off while that PLC is stopped)
+        if r100.watchdog(now):
+            r100.image.co[:] = [False] * len(r100.image.co)      # PLC-100 stopped: outputs off
+        pump_coil = r100.image.co[R100CO.P101_RUN] or bool(w[World.PUMP_WELDED])
         hoa = w[World.HOA]
         self.pump_running = k1 and not w[World.PUMP_FAIL] and (hoa == 1 or (hoa == 2 and pump_coil))
         fill = {}
         supply = {}
         for site, rtu in ((200, r200), (300, r300)):
-            lost = rtu.watchdog(now)
-            if lost:
-                rtu.image.co[TankCO.FILL_OPEN] = False      # firmware closes the fill valve
+            if rtu.watchdog(now):
+                rtu.image.co[:] = [False] * len(rtu.image.co)     # tower PLC stopped: outputs off
             stuck = w[World.FILL_STUCK] & {200: 2, 300: 4}[site]
             fill[site] = rtu.image.co[TankCO.FILL_OPEN] and self.lshh_ok[site] and not stuck
             supply[site] = rtu.image.co[TankCO.SUPPLY_OPEN]
@@ -225,7 +227,7 @@ class Plant:
         res_ml = max(0.0, res_ml - w[World.LEAK_ML_MIN] * k)
         self.res = res_ml / RES_ML_PER_MM
 
-        # ---- publish RTU-100
+        # ---- publish PLC-100 field inputs
         i = r100.image
         i.di[R100DI.HAND] = hoa == 1
         i.di[R100DI.AUTO] = hoa == 2
@@ -238,7 +240,7 @@ class Plant:
         i.ir[R100IR.FT101_ML_MIN] = int(delivered + random.uniform(-15, 15)) if delivered else 0
         r100.hb = (r100.hb + 1) % 30000
         i.ir[R100IR.HEARTBEAT] = r100.hb
-        # ---- publish tank RTUs
+        # ---- publish tower field inputs
         for site, rtu, lvl, bit in ((200, r200, self.a, 2), (300, r300, self.b, 4)):
             i = rtu.image
             i.di[TankDI.LSL_WET] = self.float_wet((site, "lsl"), lvl, TANK_LSL_MM)
@@ -288,12 +290,12 @@ async def main():
     plant = Plant(args.speed)
     servers = []
     for site, rtu in plant.rtus.items():
-        rtu.server = ImageServer(rtu.image, args.host, RTU_PORTS[site], name=f"RTU-{site}")
+        rtu.server = ImageServer(rtu.image, args.host, RTU_PORTS[site], name=f"PLC-{site} field I/O")
         servers.append(rtu.server)
     world = ImageServer(plant.world, args.host, WORLD_PORT, name="world",
                         on_write=lambda t, a, v: log.info("presenter set world %s[%d] = %s", t, a, v))
     servers.append(world)
-    log.info("RTUs on %s ports %s, world on %d", args.host, list(RTU_PORTS.values()), WORLD_PORT)
+    log.info("field I/O on %s ports %s, world on %d", args.host, list(RTU_PORTS.values()), WORLD_PORT)
     await asyncio.gather(*(s.serve_forever() for s in servers), physics(plant, 0.1))
 
 

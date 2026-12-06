@@ -1,12 +1,12 @@
-"""Tests for water/plc/water_station.st, run through st_interp against the simulated plant.
+"""Tests for the CLICK ladder (water/plc/click/), run in pyrung against the simulated plant.
 
-No network: the test rig copies registers between the plant's RTU images and the
-PLC's located memory exactly as modbus_master.json maps them.
+No network and no hardware: the rig copies the plant's field signals onto the three PLCs'
+inputs and their relay outputs back, every 100 ms scan. PLC-100 talks to the tower PLCs with
+its real Send/Receive instructions, answered in memory (click_station.VirtualNetwork).
 
 Run from water/software:  python -m unittest discover -s tests -v
 """
 
-import json
 import sys
 import unittest
 from pathlib import Path
@@ -14,55 +14,33 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
+from click_station import Station  # noqa: E402
 from process_sim import Plant, World  # noqa: E402
-from softplc import OpenPlcImage  # noqa: E402
-from st_interp import Interpreter  # noqa: E402
-from tags import MW_BASE, Cmd, Status  # noqa: E402
+from tags import Cmd, Status  # noqa: E402
 
-PLC = HERE.parent.parent / "plc"
-SRC = (PLC / "water_station.st").read_text()
-MASTER = json.loads((PLC / "modbus_master.json").read_text())
-SITE = {"RTU-100": 100, "RTU-200": 200, "RTU-300": 300}
+MW_BASE = 1024
 
 
 class Rig:
     def __init__(self):
         self.plant = Plant(speed=1.0)
-        self.mem = OpenPlcImage()
-        self.plc = Interpreter(SRC, io=self.mem)
+        self.station = Station()
         self.t = 0.0
         self.hmi_hb = 0
         self.hmi_alive = True
-        self.cut = set()          # RTU sites whose link is cut
+        self.wd = 0
         self.run(0.1)             # first scan loads the default setpoints
 
-    def _locs(self, start, n):
-        area, kind, idx = self.mem._index(start)
-        if kind == "X":
-            return [f"%{area}X{(idx + i) // 8}.{(idx + i) % 8}" for i in range(n)]
-        return [f"%{area}W{idx + i}" for i in range(n)]
+    def exchange_inputs(self):
+        for site, rtu in self.plant.rtus.items():
+            self.station.inputs_from_plant(site, rtu.image.di, rtu.image.ir)
 
-    def exchange(self, outputs: bool):
-        for dev in MASTER:
-            site = SITE[dev["name"]]
-            if site in self.cut:
-                continue
-            img = self.plant.rtus[site].image
-            for p in dev["config"]["io_points"]:
-                fc, n = p["fc"], p["len"]
-                locs = self._locs(p["iec_location"], n)
-                if fc == 2 and not outputs:
-                    for i, loc in enumerate(locs):
-                        self.mem.set(loc, img.di[i])
-                elif fc == 4 and not outputs:
-                    for i, loc in enumerate(locs):
-                        self.mem.set(loc, img.ir[i])
-                elif fc == 15 and outputs:
-                    for i, loc in enumerate(locs):
-                        img.co[i] = bool(self.mem.get(loc))
-                elif fc == 6 and outputs:
-                    for i, loc in enumerate(locs):
-                        img.hr[i] = self.mem.get(loc)
+    def exchange_outputs(self):
+        self.wd = (self.wd + 1) % 30000
+        for site, rtu in self.plant.rtus.items():
+            rtu.image.co[:len(rtu.image.co)] = self.station.outputs_to_plant(site) + \
+                [False] * (len(rtu.image.co) - len(self.station.outputs_to_plant(site)))
+            rtu.image.hr[0] = self.wd     # the PLC is running
 
     def run(self, seconds, check=None):
         for _ in range(int(round(seconds * 10))):
@@ -71,22 +49,21 @@ class Rig:
                 self.hmi_hb = (self.hmi_hb + 1) % 30000
                 self.cmd(Cmd.HMI_HEARTBEAT, self.hmi_hb)
             self.plant.step(0.1, now=self.t)
-            self.exchange(outputs=False)
-            self.plc.scan(100)
-            self.exchange(outputs=True)
+            self.exchange_inputs()
+            self.station.step()
+            self.exchange_outputs()
             if check:
                 check(self)
 
-    # HMI-side helpers
+    # HMI-side helpers (holding register n = DS n+1 on the CLICK)
     def cmd(self, c, value):
-        self.mem.img.hr[MW_BASE + c] = int(value) & 0xFFFF
+        self.station.write_hr(MW_BASE + c, value)
 
     def mw(self, c):
-        return self.mem.img.hr[MW_BASE + c]
+        return self.station.hr(MW_BASE + c)
 
     def st(self, s):
-        v = self.mem.img.hr[s]
-        return v - 65536 if v > 32767 else v
+        return self.station.hr(s)
 
     def alarm2(self, bit):
         return bool(self.st(Status.ALARMS2) >> bit & 1)
@@ -96,6 +73,9 @@ class Rig:
 
     def world(self, reg, value):
         self.plant.world.hr[reg] = int(value) & 0xFFFF
+
+    def live(self, tag):
+        return self.station.plc100.live_value(tag)
 
 
 def never_deadheaded(rig):
@@ -133,15 +113,19 @@ class TestAuto(unittest.TestCase):
         self.assertEqual(r.st(Status.ALARMS1), 0)
 
     def test_priority_tank_fills_first(self):
-        r = Rig()
-        r.plant.a = r.plant.b = 40.0          # both below the 45 mm start
-        r.run(3)
-        self.assertEqual(r.st(Status.FILL_TARGET), 2)   # Tank B is the default priority
-        r2 = Rig()
-        r2.cmd(Cmd.PRIORITY, 1)
-        r2.plant.a = r2.plant.b = 40.0
-        r2.run(3)
-        self.assertEqual(r2.st(Status.FILL_TARGET), 1)
+        # both towers start calling in the same scan (fill enables switched on together)
+        for prio, expect in ((None, 2), (1, 1)):
+            r = Rig()
+            if prio:
+                r.cmd(Cmd.PRIORITY, prio)
+            r.cmd(Cmd.FILL_ENABLE_A, 0)
+            r.cmd(Cmd.FILL_ENABLE_B, 0)
+            r.plant.a = r.plant.b = 40.0          # both below the 45 mm start
+            r.run(2)
+            r.cmd(Cmd.FILL_ENABLE_A, 1)
+            r.cmd(Cmd.FILL_ENABLE_B, 1)
+            r.run(3)
+            self.assertEqual(r.st(Status.FILL_TARGET), expect)   # Tank B is the default priority
 
     def test_share_when_waiting_tank_reaches_fire_reserve(self):
         r = Rig()
@@ -231,14 +215,23 @@ class TestCommsAndModes(unittest.TestCase):
         self.assertEqual(r.st(Status.MODE), 1)
         self.assertEqual(r.mw(Cmd.MANUAL_PUMP), 0)
 
-    def test_tank_rtu_loss(self):
+    def test_tower_network_loss(self):
+        # Tank A's Ethernet cable is pulled while it fills: PLC-100 raises COMMS, and the
+        # tower PLC's own ladder closes the fill valve 5 s later and keeps the supply open
         r = Rig()
-        r.run(2)
-        r.cut.add(200)
+        r.cmd(Cmd.FILL_ENABLE_B, 0)
         r.plant.a = 40.0
+        r.run(5)
+        self.assertTrue(r.plant.rtus[200].image.co[0])
+        r.station.cut(200)
         r.run(8)
         self.assertTrue(r.alarm_tank("A", 5))
-        self.assertFalse(r.plant.rtus[200].image.co[0])   # RTU failsafe closed the fill valve
+        self.assertFalse(r.plant.rtus[200].image.co[0])   # tower fail-safe closed the fill valve
+        self.assertTrue(r.plant.rtus[200].image.co[1])    # supply holds its last command
+        self.assertFalse(r.plant.pump_running)
+        r.station.cut(200, False)
+        r.run(5)
+        self.assertFalse(r.alarm_tank("A", 5))
 
     def test_local_ignores_remote_writes_including_ack(self):
         r = Rig()
@@ -295,7 +288,7 @@ class TestIntegrity(unittest.TestCase):
                 seen["filled_a"] = True                                # control still works
         r.run(200, check)
         self.assertTrue(seen["filled_a"])
-        self.assertTrue(r.plc.var("TankA").vals["ALARMS"] & 0x02)     # the real LOW is active
+        self.assertTrue(r.live(r.station.t100.act1[2]))                # the real LOW is active
         self.assertTrue(r.plant.rtus[100].image.co[1])                # beacon on
 
     def test_beacon_stays_on_while_alarm_active_ack_only_silences(self):
@@ -357,6 +350,30 @@ class TestIntegrity(unittest.TestCase):
         r.plant.a = r.plant.b = 117.0
         r.run(3)
         self.assertFalse(r.plant.pump_running)
+
+class TestTowerPlc(unittest.TestCase):
+    def test_tower_closes_fill_at_its_stop_float_whatever_plc100_says(self):
+        # a network write to the tower's FILL_CMD bit cannot overfill past the stop float
+        r = Rig()
+        r.cmd(Cmd.FILL_ENABLE_A, 0)
+        r.cmd(Cmd.FILL_ENABLE_B, 0)
+        r.plant.a = 105.0                                 # above the fill-stop float
+        r.run(1)
+        r.station.provider[200].write("C1", True)        # attacker sets FILL_CMD
+        r.run(0.2)
+        self.assertFalse(r.plant.rtus[200].image.co[0])
+
+    def test_hr_numbers_are_ds_plus_one(self):
+        # the HMI, scenario scripts and Zeek rules keep their holding register numbers
+        m = r = Rig()
+        m = r.station.map100
+        t = r.station.t100
+        self.assertEqual(m.resolve(t.S.Heartbeat), "DS1")
+        self.assertEqual(m.resolve(t.S.SafeToLift), "DS27")
+        self.assertEqual(m.resolve(t.H, index=0), "DS1025")
+        self.assertEqual(m.resolve(t.H, index=10), "DS1035")      # VENDOR_TEST, HR 1034
+        self.assertEqual(r.mw(Cmd.MODE_REQUEST), 1)
+
 
 class TestDamageReview(unittest.TestCase):
     """Fixes from the hardware damage-risk review (6 Dec 2026)."""

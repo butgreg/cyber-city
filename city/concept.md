@@ -67,7 +67,7 @@ That leaves roughly $25 of cushion. If it runs over, make the second Pi an ESP32
 - Pi 5 versus Pi 4: a Pi 4 2GB is plenty for this and usually cheaper. Check stock and price before choosing.
 - Safety: use a GFCI power strip, and mount the electronics above or away from the water trays.
 
-Next steps: the wiring plan, the code for the water and substation simulators, and the HMI screen. PLC logic options are OpenPLC or Python: Python is easier to modify, and OpenPLC looks closer to real equipment. (Decided later: OpenPLC.)
+Next steps: the wiring plan, the code for the water and substation simulators, and the HMI screen. PLC logic options are OpenPLC or Python: Python is easier to modify, and OpenPLC looks closer to real equipment. (Decided later: OpenPLC, then on 6 Dec 2026 three donated CLICK PLUS PLCs; see `water/plc/TAG_MAP.md`.)
 
 ## Concept
 
@@ -120,7 +120,7 @@ For software:
 - PyModbus can give the controller a Modbus interface, to demonstrate industrial communications and inspect traffic. Its project includes a Modbus simulator.
 - OpenPLC is an alternative that gives recognizable ladder logic or Structured Text. Its runtime executes PLC programs on ordinary computing hardware.
 
-The initial plan was Python, with simple physical inputs and outputs (since replaced by OpenPLC). A MOSFET or appropriately rated relay driver would switch the pump; the microcontroller pin would only provide the control signal.
+The initial plan was Python, with simple physical inputs and outputs (since replaced by OpenPLC, and then by CLICK PLUS PLCs). A MOSFET or appropriately rated relay driver would switch the pump; the microcontroller pin would only provide the control signal.
 
 A starting budget could look like this. These are planning allowances, not a verified shopping cart:
 

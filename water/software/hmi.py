@@ -1,10 +1,10 @@
 """Operator screen (HMI) for the three-tank water system.
 
-A separate program from the PLC. It talks only to the PLC (OpenPLC, or softplc.py)
+A separate program from the PLC. It talks only to PLC-100 (the CLICK PLUS, or clickplc.py on one PC)
 over Modbus TCP and serves a web page to the operator's browser. Closing it does not
 stop the plant: the PLC raises "HMI communications lost" and automatic carries on.
 
-OpenPLC cannot refuse a Modbus write, so the PLC puts a refused request back
+A CLICK cannot refuse a Modbus write to a DS register, so the PLC puts a refused request back
 (station in LOCAL, or a setpoint out of range). The HMI reads the value back and
 reports "not accepted".
 
@@ -24,7 +24,7 @@ from pathlib import Path
 
 from pymodbus.client import ModbusTcpClient
 
-from tags import (BANDS, COIL_RTU, DI_RTU, INTERLOCKS, MW_BASE, N_CMD, N_STATUS, PLC_PORT,
+from tags import (BANDS, COIL_MIRROR, INPUT_MIRROR, INTERLOCKS, MW_BASE, N_CMD, N_STATUS, PLC_PORT,
                   RES_STATES, STATION_ALARMS, TANK_ALARMS, Cmd, Mode, R100CO, R100DI, Status, TankCO,
                   TankDI)
 
@@ -75,8 +75,8 @@ class Station:
                 self._ok(self.client.write_register(MW_BASE + Cmd.HMI_HEARTBEAT, self.hb))
                 st = self._ok(self.client.read_holding_registers(0, count=N_STATUS)).registers
                 mw = self._ok(self.client.read_holding_registers(MW_BASE, count=N_CMD)).registers
-                co = self._ok(self.client.read_coils(COIL_RTU[100], count=24)).bits
-                di = self._ok(self.client.read_discrete_inputs(DI_RTU[100], count=24)).bits
+                co = self._ok(self.client.read_coils(COIL_MIRROR[100], count=24)).bits
+                di = self._ok(self.client.read_coils(INPUT_MIRROR[100], count=24)).bits
             except Exception as exc:  # noqa: BLE001
                 if self.state.get("connected"):
                     self._event("COMMS", f"Lost connection to the PLC ({exc})")
@@ -102,7 +102,7 @@ class Station:
 
         def tank(band_reg, tte_reg, dem_reg, site, shift, fill_en, supply_req):
             # tower inputs come from the PLC's HMI-facing copy (Status.FLOATS), not the raw
-            # RTU mirrors, so the screen shows what the PLC chooses to show
+            # field I/O mirrors, so the screen shows what the PLC chooses to show
             base = (site - 100) // 100 * 8
             f = st[Status.FLOATS] >> shift
             bit = lambda n: bool(f >> n & 1)
@@ -297,7 +297,7 @@ def make_handler(station: Station):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--plc", default="127.0.0.1", help="PLC address (172.16.3.50 on the demo network)")
-    ap.add_argument("--plc-port", type=int, default=PLC_PORT, help="5020 for softplc.py, 502 for OpenPLC")
+    ap.add_argument("--plc-port", type=int, default=PLC_PORT, help="5020 for clickplc.py, 502 for the real PLC-100")
     ap.add_argument("--bind", default="127.0.0.1", help="web address; 0.0.0.0 exposes it (no login)")
     ap.add_argument("--web-port", type=int, default=8080)
     args = ap.parse_args()

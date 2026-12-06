@@ -1,5 +1,7 @@
 # Reservoir and distribution tank design (draft v0.1)
 
+> Earlier draft, kept for history. The current design is `water-system-v0.5.md`; the controller is now three CLICK PLUS PLCs (`../plc/TAG_MAP.md`).
+
 Status: proposal for discussion. Nothing in the code has changed yet.
 
 Goal: grow the single-tank station into a small distribution system with one main

@@ -42,7 +42,7 @@ ax.add_patch(Rectangle((-8,y2+CONE),16,8,fc='#999',ec='k')); ax.text(12,y2+CONE+
 ax.text(22,y2+12,'lift-off roof (covers lid and float wires)',fontsize=6.3)
 # float cable: lid notch -> down inside shell -> 6 mm channel in rear leg -> sealed hole in plywood
 ax.plot([30,R_SH-2,R_SH-2,R_SH-6,R_SH-6],[yl+LID+3,yl+LID+3,y0+PL,y0,-19],c='darkorange',lw=1.8,ls='--')
-ax.text(R_SH+30,-8,'float cable (8-core) in 6 mm leg channel, rear leg,\nsealed grommet through plywood to RTU box',fontsize=6.2,color='darkorange',ha='left')
+ax.text(R_SH+30,-8,'float cable (8-core) in 6 mm leg channel, rear leg,\nsealed grommet through plywood to junction box',fontsize=6.2,color='darkorange',ha='left')
 ax.text(R_SH+30,yl+LID+24,'cable notch in lid/roof seat',fontsize=6.2,color='darkorange')
 top=y2+CONE+8
 dim(ax,(-85,0),(-85,LEG),'80',off=(-6,0),rot=90); dim(ax,(-85,y0+PL),(-85,yl+LID),'jar ~150 with lid',off=(-6,0),rot=90); dim(ax,(-85,y2),(-85,y2+CONE),'38',off=(-6,0),rot=90)

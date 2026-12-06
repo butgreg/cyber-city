@@ -1,3 +1,6 @@
-# Tested with pymodbus 3.16.3 on Python 3.13. Pinned below v4 because v4
-# removes APIs; all pymodbus server code is isolated in modbus_image.py.
+# Tested with pymodbus 3.16.3, pyrung 0.22.0 and pyclickplc 0.13.1 on Python 3.13.
+# pymodbus is pinned below v4 because v4 removes APIs; pymodbus server code is isolated in
+# modbus_image.py. pyrung runs and exports the CLICK ladder (water/plc/click/).
 pymodbus>=3.16,<4
+pyrung==0.22.0
+pyclickplc==0.13.1
