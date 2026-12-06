@@ -124,6 +124,29 @@ worlds:
   and deliberate v2.x attack scenarios (such as EAS Scenario E3).
 - **Trade-off:** Uses one of the CPU's 1–2 front option slots.
 
+#### Sharing a single `C2-NRED` across multiple CLICK PLUS PLCs
+
+If the city uses several CLICK PLUS CPUs across different projects, you do **not** need one
+`C2-NRED` per PLC:
+
+- **Preferred — share over Ethernet (no physical swapping):** Leave a single `C2-NRED` permanently
+  installed in one CLICK PLUS CPU. Using its own 10/100 Ethernet port and `node-red-contrib-modbus`,
+  it can poll and bridge *all* other CLICK PLUS PLCs (plus OpenPLC and ESP32 RTUs) over Modbus TCP,
+  switching per-project `flows.json` tabs as needed. Other CLICK PLUS CPUs keep empty option slots
+  and run independently. *(If hardware-hosted Node-RED isn't required for a demo like EAS Scenario
+  E3, a Node-RED VM/container on Proxmox provides the same network bridge at zero hardware cost.)*
+- **Alternative — physically moving one `C2-NRED` between CPUs:** Possible, with four constraints:
+  1. **I/O config mismatch fault:** A CPU whose `.ckp` project configures `C2-NRED` in its option
+     slot will fault with an **I/O Configuration Error** and lock in **STOP mode** if booted without
+     the module installed. Any CPU that will run without the `C2-NRED` needs a `.ckp` build with
+     that slot empty.
+  2. **Power off before swapping:** Never hot-swap option-slot modules; repeated physical swaps also
+     wear the small backplane pins.
+  3. **Matched firmware:** All host CLICK PLUS CPUs must run matching firmware (`v3.70+`).
+  4. **IP and flows follow the module:** Flows and network settings live on the `C2-NRED` (1.5 GB
+     internal storage + microSD slot), so moving between sector VLANs requires updating its IP and
+     loading that project's `flows.json` from Git.
+
 ### Companion software and hardware options for deeper LLM automation
 
 When a sector needs heavier text-based logic, headless builds, or richer networking than CLICK PLUS
