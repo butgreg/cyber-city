@@ -26,6 +26,7 @@ These are Claude Docs. Request access from the repository owner if a link does n
 - Presenter script and scenario design: https://claude.ai/artifact/7qxQYhgh94QBykQCRzXGaV
   (Markdown snapshot: `docs/demo-scenarios.md`, written for the single-tank v0.1 station)
 - Earlier reservoir draft: `docs/reservoir-design-v0.1.md`
+- v1 execution risks & pre-build bench gates: `docs/v1-execution-risks-v0.1.md`
 
 ## Safety
 
