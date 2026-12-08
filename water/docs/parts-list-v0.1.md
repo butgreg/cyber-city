@@ -16,7 +16,7 @@ Jameco, Littelfuse and McMaster block automated page reads. Prices and specs mar
 The valves and the pump are the biggest risk (review item M1 and the wet bench gate in
 `v1-execution-risks-v0.1.md`). Buy only stage 1 first.
 
-1. **Stage 1, bench test:** the pump, two candidate valves (one U.S. Solid and one of the Amazon pick, see Valves),
+1. **Stage 1, bench test:** the pump, two U.S. Solid valves (one for the fill test, one for the drain test, see Valves),
    their thread adapters, 1 m of tubing, one needle valve, the flow sensor, the 12 V supply, the
    F1 and F2 fuses and holders, two relays with sockets, a few 1N4007 diodes, the PC817 module and
    10k resistors. Together with one donated CLICK kit this covers the wet bench gate and the CLICK
@@ -35,7 +35,7 @@ preferred; the load budget assumed up to 1.1 A); orifice 2.5 mm or larger if pos
 orifice may choke the fill and the drain); 1/4 in port.
 
 No source checked states both a 0 psi minimum and a continuous-duty coil. The bench test decides:
-buy one U.S. Solid and one Amazon valve (about $24) and keep the one that passes.
+buy two U.S. Solid valves (about $26) for stage 1.
 
 | Candidate | What the page says | Fit | Price |
 |---|---|---|---|
@@ -43,7 +43,21 @@ buy one U.S. Solid and one Amazon valve (about $24) and keep the one that passes
 | Tameson ST-DA 1/4 in nylon, EPDM, 12 V DC, ST-DA014N030E-012DC ([tameson.com](https://tameson.com/products/st-da014n030e-012dc-solenoid-valve-2way-014inch-nylon-0-8bar-epdm)) | Direct operating, "no pressure differential is required", 0-8 bar; 3 mm orifice, Kv 0.2; G 1/4 (BSP) thread, NPT on request; coil power and duty not stated | Second candidate. Sells only to registered businesses (school purchasing may qualify). Needs G-thread adapters unless NPT is requested | $40.14 (7 Dec), in stock |
 | Tameson CM-DA 1/4 in brass, FKM, 12 V DC | Search listing only (page rate-limited): direct operating, 0-10 bar, 2 mm orifice | Possible; coil power and duty unknown | not read |
 | ASCO 8262H series, 12 V DC (Zoro, SupplyHouse) | Search listing only (pages blocked): direct-acting, 0 psi minimum | Industrial valve; likely the most reliable and the most expensive | not read |
-| Amazon B0D8XT47B2, 1/4 in brass, 1.5 mm orifice (the `wiring-plan-v2.md` pick) | In stock; "2/2-way mini Direct Acting Brass Normally closed Valve ... zero pressure start"; coil watts and duty not stated **(owner, 7 Dec)** | **Bench candidate 2**. Smallest orifice of the list, so check the drain rate | about $11 each (**GUESS**) |
+| Amazon B0D8XT47B2, 1/4 in brass, 1.5 mm orifice (the `wiring-plan-v2.md` pick) | In stock; "2/2-way mini Direct Acting Brass Normally closed Valve ... zero pressure start"; coil watts and duty not stated **(owner, 7 Dec)** | **Probably too small** (estimate below). Buy one only as a cheap comparison | about $11 each (**GUESS**) |
+
+**Flow estimate (GUESS, check on the bench).** Flow through a valve is about Cv x sqrt(pressure
+drop in psi), in US gal/min.
+
+- **Fill (pump-fed).** 0.8 L/min through a Cv 0.23 valve (U.S. Solid, or Tameson's Kv 0.2) costs
+  about 0.85 psi (0.6 m of water). Add that to the 0.4 m lift and the pump needs about 1 m of head
+  at 0.8 L/min, before tube, HV-101 and FT-101 losses. A pump with 1 m maximum head (the ROTEK)
+  would give about 0.6 L/min, so expect 0.5-0.6 L/min. That is still above the 400 mL/min
+  NO_FLOW default, and HR 1047 is set from the measured flow anyway (TAG_MAP: about 60 %).
+- **Drain (gravity, about 0.2 psi).** A Cv 0.23 valve passes up to about 0.4 L/min, above the
+  0.15-0.25 L/min demand setting, so the needle valve stays in control.
+- **1.5 mm orifice (the Amazon pick).** Its Cv is likely about 0.06-0.08 (scaled from the 2.5 and
+  3 mm valves by orifice area). That gives about 0.2-0.3 L/min on fill, under the NO_FLOW default
+  and barely above demand, and about 0.12 L/min on drain, under the demand setting.
 
 Not suitable: **motorized ball valves.** They open at zero pressure and run cool, but they stay where
 they are when power is lost. That breaks the fail-safe design: the LSHH relay cutting the fill
@@ -118,11 +132,18 @@ ON-OFF-(ON) switch mounted with the momentary side as HAND); pole A carries the 
 12 V DC (rate it for at least 3 A DC); pole B switches 24 V signals to X001 and X002. Not
 ON-OFF-ON (HAND would stay on) and not (ON)-OFF-(ON) (AUTO would spring back).
 
-- **C&K 7207SYZQE**, built from the C&K 7000 series datasheet's ordering code (the same pattern as
+- **C&K 7207SYZQE** ($18.51 at DigiKey, **none in stock** **(owner, 7 Dec)**), built from the C&K
+  7000 series datasheet's ordering code (the same pattern as
   its example 7201SYZQE): 7207 = DP On-Off-Mom., S = standard bat lever 0.420 in, Y = threaded
   keyway bushing 0.350 in (nuts supplied), Z = solder lugs, Q = silver contacts rated 5 A at
-  120 V AC or 28 V DC, E = epoxy seal. Mount it with the momentary position (3) as HAND. DigiKey
-  stock and price not checked.
+  120 V AC or 28 V DC, E = epoxy seal. Mount it with the momentary position (3) as HAND.
+- **Substitutes that also meet the spec.** Any C&K 7207 with Z (solder lug) terminations and Q or G
+  contacts, with whatever actuator and bushing is in stock (for example 7207SHZQE or 7207MYZQE). The
+  datasheet does not offer S or R contacts with Z, and B (gold) contacts are rated 0.4 VA, too low
+  for the pump. From another maker, filter DigiKey toggle switches by: DPDT, On-Off-Mom,
+  solder lug, panel mount, at least 3 A at 28 V DC (silver contacts), in stock. E-Switch's 100 series
+  is one such family (DPDT, solder lug, silver contacts 5 A at 28 V DC per distributor listings);
+  its On-Off-Mom function code was not confirmed.
 - A 22 mm industrial selector would look better on the panel. AutomationDirect's 3-position
   selectors found are spring return from both sides or maintained, not one of each. Rockwell's
   800F range has "spring return from left" versions at a much higher price.
@@ -304,7 +325,10 @@ not in the earlier estimate. A spare valve and a spare pump for the bench are wo
 - [ ] Pump: flow at 0.4 m lift (the listing gives no head figure) and priming at 35 mm.
 - [ ] Floats: choose the Amazon packs or the 59630. If Amazon, measure contact resistance and
       check body size, thread and reversibility on arrival.
-- [ ] C&K 7207SYZQE: DigiKey stock and price.
+- [ ] HOA: 7207SYZQE is out of stock; pick an in-stock substitute (see HOA).
+- [ ] Fill flow target: `water-system-v0.5.md` gives HV-101 as about 0.8 L/min (jar towers) and
+      about 1.5 L/min (hydraulics). The valve estimate suggests 0.5-0.6 L/min is what the
+      fill path can reach: set the target from the bench result.
 - [ ] A plastic needle valve with 1/4 in barbs on both ends.
 - [ ] Overflow tube inside diameter (at least 10 mm, or 3/8 in?).
 - [ ] XL-x03 series resistor with a 12 V-rated lamp.
@@ -313,9 +337,10 @@ not in the earlier estimate. A spare valve and a spare pump for the bench are wo
 
 ## Sources (read 7 Dec 2026)
 
-- Littelfuse 59630 float sensor datasheet, revised 04/29/19 (PDF supplied by the owner from DigiKey)
-- C&K 7000 series toggle switch datasheet (PDF supplied by the owner from DigiKey; ordering code and
-  switch function table)
+- Littelfuse 59630 float sensor datasheet, revised 04/29/19:
+  https://www.littelfuse.com/assetdocs/littelfuse-reed-sensors-59630-datasheet?assetguid=5A4508E7-A619-4F55-B47A-4E5CC178E8D8
+- C&K 7000 series toggle switch datasheet (ordering code, switch functions, contact materials):
+  https://www.littelfuse.com/assetdocs/littelfuse-c-k-toggle-7000-series-datasheet?assetguid=fed01bc6-88d0-4bda-b896-13c98cf9e90e
 - Amazon listings B0D8XT47B2, B07R39RSRZ, B0DW8TT9LM, B00Z9X4GLW and the DigiKey and Mouser
   prices: read by the owner, 7 Dec 2026
 
