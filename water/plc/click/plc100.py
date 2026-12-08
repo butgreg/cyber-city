@@ -45,6 +45,28 @@ DEFAULTS = {MODE_REQ: 1, FILL_EN_A: 1, FILL_EN_B: 1, PRIORITY: 2, SUPPLY_A: 1, S
             LOW_S: 90, LSL_MM: 15, START_MM: 45, STOP_MM: 100, HH_MM: 115, ML_PER_MM_X100: 710,
             FILL_TIMEOUT: 120, FT_K: FT101_ML_PER_100P}
 
+# LOCAL (and HOA not in AUTO): the operating requests come from these constants in the program,
+# not from DS memory, because every DS and C address is writable over Modbus (scenario review
+# v0.1, finding 1). Settings (index 20-39) keep their last accepted, range-checked values.
+LOCAL_REQUESTS = {MODE_REQ: 1, MAN_PUMP: 0, MAN_FILL_A: 0, MAN_FILL_B: 0, ACK: 0, RESET: 0,
+                  FILL_EN_A: 1, FILL_EN_B: 1, PRIORITY: 2, VENDOR_TEST: 0, SUPPLY_A: 1, SUPPLY_B: 1}
+
+
+def _limits(B):
+    """Range checks for a request/settings block (the HMI block H or the shadow block Sh)."""
+    return [
+        (B[MODE_REQ] >= 0, B[MODE_REQ] <= 2, Or(B[PRIORITY] == 1, B[PRIORITY] == 2),
+         B[VENDOR_TEST] >= 0, B[VENDOR_TEST] <= 2),
+        (B[MIN_RUN] >= 5, B[MIN_RUN] <= 600, B[MIN_OFF] >= 5, B[MIN_OFF] <= 600,
+         B[MAX_FILL] >= 30, B[MAX_FILL] <= 1800, B[NO_FLOW] >= 100, B[NO_FLOW] <= 1500),
+        (B[FILL_TIMEOUT] >= 30, B[FILL_TIMEOUT] <= 900, B[SHARE_S] >= 0,
+         B[SHARE_S] <= 1800, B[LOW_S] >= 10, B[LOW_S] <= 1800),
+        (B[LSL_MM] > 0, B[LSL_MM] < B[START_MM], B[START_MM] < B[STOP_MM],
+         B[STOP_MM] < B[HH_MM], B[HH_MM] <= 300, B[ML_PER_MM_X100] >= 100,
+         B[ML_PER_MM_X100] <= 10000),
+        (B[FT_K] >= 1, B[FT_K] <= 10000),
+    ]
+
 
 def _tank_tags(a: Alloc, p: str, rx, act, act_first: int):
     """Tags for one SectorTank (p = 'TkA_' or 'TkB_'). rx = the Receive block from that tower."""
@@ -189,6 +211,9 @@ def build(tower_a=TOWER_A, tower_b=TOWER_B):
 
     tank_a = _tank_tags(a, "TkA_", rx_a, act1, 1)
     tank_b = _tank_tags(a, "TkB_", rx_b, act1, 9)
+    # allocated last so the earlier internal addresses do not move
+    shp = [a.bit(f"ShOk{i}") for i in range(1, 6)]
+    sh_ok = a.bit("ShOk", "shadow block passes the range checks")
 
     tgt_a = ModbusTcpTarget(tower_a[0], tower_a[1], tower_a[2])
     tgt_b = ModbusTcpTarget(tower_b[0], tower_b[1], tower_b[2])
@@ -204,7 +229,9 @@ def build(tower_a=TOWER_A, tower_b=TOWER_B):
         with rung(system.sys.first_scan, Or(H[FT_K] < 1, H[FT_K] > 10000)):
             copy(FT101_ML_PER_100P, H[FT_K])
         with rung(system.sys.first_scan):
-            for idx in (MAN_PUMP, MAN_FILL_A, MAN_FILL_B, ACK, RESET):
+            # VENDOR_TEST is cleared too: the DS block is retentive, so without this a test mode
+            # left on by an attack or a rehearsal would come back after a power cycle
+            for idx in (MAN_PUMP, MAN_FILL_A, MAN_FILL_B, ACK, RESET, VENDOR_TEST):
                 copy(0, H[idx])
             blockcopy(H.select(0, 39), Sh.select(0, 39))
 
@@ -268,19 +295,11 @@ def build(tower_a=TOWER_A, tower_b=TOWER_B):
         with rung(~hmi_chg_t.Done):
             out(hmi_ok)
 
-        # ================= mode =================
+        # ================= mode switches =================
         with rung(hand):
             out(hand_b)
         with rung(Or(local_sw, ~auto)):
             out(local)
-        with rung(~hand, ~auto):
-            copy(0, mode)
-        with rung(hand):
-            copy(2, mode)                      # hard-wired HAND, PLC only manages the valves
-        with rung(~hand, auto, local_sw):
-            copy(1, mode)                      # local automatic: HMI is view-only
-        with rung(~hand, auto, ~local_sw):
-            copy(H[MODE_REQ], mode)
 
         # HMI lost: automatic carries on; an unsupervised remote MANUAL drops to AUTO
         with rung(fall(hmi_ok), H[MODE_REQ] == 2):
@@ -291,24 +310,28 @@ def build(tower_a=TOWER_A, tower_b=TOWER_B):
                 copy(0, Sh[idx])
 
         # ================= accept or refuse HMI writes =================
+        # The last accepted values (Shadow, DS2025-DS2064 = HR 2024-2063) are ordinary DS
+        # memory, so any Modbus client can write them as well. Check them with the same limits;
+        # if they fail, fall back to the defaults written in this program.
+        for cond, bit in zip(_limits(Sh), shp):
+            with rung(*cond):
+                out(bit)
+        with rung(*shp):
+            out(sh_ok)
+        with rung(~sh_ok):
+            for idx, val in DEFAULTS.items():
+                copy(val, Sh[idx])
         with rung(local):
-            # LOCAL: put every remote request back, ignore ACK and RESET (heartbeat accepted)
-            blockcopy(Sh.select(1, 39), H.select(1, 39))
-        with rung(H[MODE_REQ] >= 0, H[MODE_REQ] <= 2, Or(H[PRIORITY] == 1, H[PRIORITY] == 2),
-                  H[VENDOR_TEST] >= 0, H[VENDOR_TEST] <= 2):
-            out(sp[0])
-        with rung(H[MIN_RUN] >= 5, H[MIN_RUN] <= 600, H[MIN_OFF] >= 5, H[MIN_OFF] <= 600,
-                  H[MAX_FILL] >= 30, H[MAX_FILL] <= 1800, H[NO_FLOW] >= 100, H[NO_FLOW] <= 1500):
-            out(sp[1])
-        with rung(H[FILL_TIMEOUT] >= 30, H[FILL_TIMEOUT] <= 900, H[SHARE_S] >= 0,
-                  H[SHARE_S] <= 1800, H[LOW_S] >= 10, H[LOW_S] <= 1800):
-            out(sp[2])
-        with rung(H[LSL_MM] > 0, H[LSL_MM] < H[START_MM], H[START_MM] < H[STOP_MM],
-                  H[STOP_MM] < H[HH_MM], H[HH_MM] <= 300, H[ML_PER_MM_X100] >= 100,
-                  H[ML_PER_MM_X100] <= 10000):
-            out(sp[3])
-        with rung(H[FT_K] >= 1, H[FT_K] <= 10000):
-            out(sp[4])
+            # LOCAL: the operating requests come from constants in the program, so neither a
+            # remote request nor a write to the shadow block can change them; ACK and RESET are
+            # ignored (heartbeat accepted). Settings keep their last accepted values.
+            for idx, val in LOCAL_REQUESTS.items():
+                copy(val, H[idx])
+                copy(val, Sh[idx])
+            blockcopy(Sh.select(20, 39), H.select(20, 39))
+        for cond, bit in zip(_limits(H), sp):
+            with rung(*cond):
+                out(bit)
         with rung(*sp):
             out(sp_ok)
         with rung(~local, sp_ok):
@@ -318,6 +341,17 @@ def build(tower_a=TOWER_A, tower_b=TOWER_B):
             # refused: put the last accepted values back
             blockcopy(Sh.select(1, 4), H.select(1, 4))
             blockcopy(Sh.select(7, 39), H.select(7, 39))
+
+        # ================= mode =================
+        # after the checks above, so a refused MODE_REQUEST never reaches mode (audit F2)
+        with rung(~hand, ~auto):
+            copy(0, mode)
+        with rung(hand):
+            copy(2, mode)                      # hard-wired HAND, PLC only manages the valves
+        with rung(~hand, auto, local_sw):
+            copy(1, mode)                      # local automatic: HMI is view-only
+        with rung(~hand, auto, ~local_sw):
+            copy(H[MODE_REQ], mode)
 
         # latched trips reset from the HMI (RESET) or locally by turning HOA to OFF
         with rung(Or(H[RESET] != 0, And(~hand, ~auto))):

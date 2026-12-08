@@ -24,8 +24,11 @@ These are Claude Docs. Request access from the repository owner if a link does n
 - Wiring plan and parts list v2 (three tanks): https://claude.ai/artifact/E1hU19cAxLFsuHw7FxH3TT
   (Markdown snapshot: `docs/wiring-plan-v2.md`; controller side replaced by `docs/click-wiring-v0.1.md`)
 - Presenter script and scenario design: https://claude.ai/artifact/7qxQYhgh94QBykQCRzXGaV
-  (Markdown snapshot: `docs/demo-scenarios.md`, written for the single-tank v0.1 station)
+  (Markdown snapshot: `docs/demo-scenarios.md`, two-tower CLICK build; the 8 Dec scenario-review
+  edits are in the snapshot but not yet in the living doc)
 - Earlier reservoir draft: `docs/reservoir-design-v0.1.md`
+- Scenario review v0.1 (the five scenarios checked against the code, hardware and network plans,
+  with fixes): `docs/scenario-review-v0.1.md`
 
 ## Safety
 

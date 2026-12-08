@@ -16,7 +16,7 @@ sys.path.insert(0, str(HERE.parent))
 
 from click_station import Station  # noqa: E402
 from process_sim import Plant, World  # noqa: E402
-from tags import Cmd, Status  # noqa: E402
+from tags import SHADOW_BASE, Cmd, Status, TankCO, TankDI  # noqa: E402
 
 MW_BASE = 1024
 
@@ -469,6 +469,144 @@ class TestDamageReview(unittest.TestCase):
         r.plant.a = r.plant.b = 5.0
         r.run(15)
         self.assertEqual(r.st(Status.SAFE_TO_LIFT), 1)
+
+
+class TestScenarioReview(unittest.TestCase):
+    """Findings of water/docs/scenario-review-v0.1.md (and audit F2)."""
+
+    def sh(self, r, c, value):
+        r.station.write_hr(SHADOW_BASE + c, value)     # a write to PLC-100's shadow block
+
+    def test_local_ignores_writes_to_the_shadow_block(self):
+        # finding 1: in LOCAL the shadow block used to be copied over the requests, so a write
+        # to HR 2034 turned the test mode on and HR 2035 closed Tank A's supply valve
+        r = Rig()
+        r.world(World.PUMP_FAIL, 1)
+        r.plant.a = 40.0
+        r.run(12)
+        self.assertTrue(r.alarm2(5))                       # a latched pump trip to try to reset
+        r.world(World.PUMP_FAIL, 0)
+        r.world(World.SEL_LOCAL, 1)
+        r.run(1)
+        self.sh(r, Cmd.VENDOR_TEST, 1)
+        self.sh(r, Cmd.SUPPLY_A, 0)
+        self.sh(r, Cmd.RESET, 1)
+        r.run(2)
+        self.assertEqual(r.mw(Cmd.VENDOR_TEST), 0)
+        self.assertEqual(r.mw(Cmd.SUPPLY_A), 1)
+        self.assertTrue(r.plant.rtus[200].image.co[TankCO.SUPPLY_OPEN])
+        self.assertTrue(r.alarm2(5))                       # RESET was not smuggled in
+
+    def test_local_turns_the_test_mode_off(self):
+        # scenario 5: taking LOCAL control ends the frozen display, and it stays off in REMOTE
+        r = Rig()
+        r.world(World.PUMP_FAIL, 1)
+        r.run(2)
+        r.cmd(Cmd.VENDOR_TEST, 1)
+        r.run(0.5)
+        frozen = r.st(Status.BAND_A)
+        r.plant.a = 30.0                                    # band 1, below fill start
+        r.run(2)
+        self.assertEqual(r.st(Status.BAND_A), frozen)
+        self.assertNotEqual(frozen, 1)
+        r.world(World.SEL_LOCAL, 1)
+        r.run(1)
+        self.assertEqual(r.mw(Cmd.VENDOR_TEST), 0)
+        self.assertEqual(r.st(Status.BAND_A), 1)
+        r.world(World.SEL_LOCAL, 0)
+        r.run(1)
+        self.assertEqual(r.mw(Cmd.VENDOR_TEST), 0)
+
+    def test_shadow_cannot_smuggle_out_of_range_settings(self):
+        # finding 1: shadow values plus one refused write used to put NO_FLOW 0 and
+        # FILL_TIMEOUT 30000 into effect and lock the HMI out
+        r = Rig()
+        r.run(2)
+        self.sh(r, Cmd.NO_FLOW, 0)
+        self.sh(r, Cmd.FILL_TIMEOUT_S, 30000)
+        r.cmd(Cmd.PRIORITY, 7)
+        r.run(1)
+        self.assertTrue(100 <= r.mw(Cmd.NO_FLOW) <= 1500)
+        self.assertTrue(30 <= r.mw(Cmd.FILL_TIMEOUT_S) <= 900)
+        r.cmd(Cmd.MODE_REQUEST, 0)                          # the HMI is not locked out
+        r.run(1)
+        self.assertEqual(r.mw(Cmd.MODE_REQUEST), 0)
+        self.assertEqual(r.st(Status.MODE), 0)
+
+    def test_out_of_range_mode_request_does_not_stop_a_fill(self):
+        # audit F2: MODE_REQUEST = 5 used to reach the mode for one scan and stop the pump
+        r = Rig()
+        r.plant.a = 40.0
+        r.run(6)
+        self.assertTrue(r.plant.pump_running)
+        r.cmd(Cmd.MODE_REQUEST, 5)
+        r.run(0.5)
+        self.assertEqual(r.mw(Cmd.MODE_REQUEST), 1)
+        self.assertEqual(r.st(Status.MODE), 1)
+        self.assertTrue(r.plant.pump_running)
+
+    def test_test_mode_does_not_survive_a_restart(self):
+        # finding 2: the request block is retentive; a power cycle must not bring the test mode
+        # back, but the settings stay
+        r = Rig()
+        r.cmd(Cmd.VENDOR_TEST, 1)
+        r.cmd(Cmd.MAX_FILL_S, 200)
+        r.run(1)
+        self.assertEqual(r.mw(Cmd.VENDOR_TEST), 1)
+        r.station.plc100.reboot()
+        r.run(1)
+        self.assertEqual(r.mw(Cmd.VENDOR_TEST), 0)
+        self.assertEqual(r.mw(Cmd.MAX_FILL_S), 200)
+
+    def test_scenario1_demand_setting_runs_without_trips(self):
+        # finding 3: the scenario 1 setup used 500 mL/min on Tank A, which false-tripped the
+        # flow-mismatch leak trip (ALARMS2 bit 12) in about 85 s. 300 stays inside the limit
+        # fill - (fill - learned demand) / 1.5 (about 368 mL/min in the simulator)
+        r = Rig()
+        r.world(World.DEMAND_A, 300)
+        lows = {"a": 999.0, "b": 999.0}
+
+        def check(rig):
+            if rig.t > 120:
+                lows["a"] = min(lows["a"], rig.plant.a)
+                lows["b"] = min(lows["b"], rig.plant.b)
+        r.run(480, check)
+        self.assertEqual(r.st(Status.ALARMS2), 0)
+        self.assertGreater(lows["a"], 15)
+        self.assertGreater(lows["b"], 15)
+
+    def test_combined_attack_lamp_lights_before_the_beacon(self):
+        # finding 4: scenarios 2 and 3 as one attack (freeze Tank A first, then stop the pump).
+        # The screen stays frozen with no Tank A LOW, and the float-wired lamp XL-203 is the
+        # first sign, ahead of the beacon
+        r = Rig()
+        r.run(200)
+        for _ in range(600):
+            if 60 < r.plant.a < 90 and not r.st(Status.FILL_TARGET) & 1:
+                break
+            r.run(1)
+        r.cmd(Cmd.VENDOR_TEST, 1)
+        r.run(0.2)
+        frozen = r.st(Status.BAND_A)
+        r.cmd(Cmd.MODE_REQUEST, 2)
+        r.cmd(Cmd.MANUAL_PUMP, 0)
+        t0 = r.t
+        seen = {}
+
+        def check(rig):
+            self.assertEqual(rig.st(Status.BAND_A), frozen)
+            self.assertFalse(rig.alarm_tank("A", 1))
+            if "lamp" not in seen and not rig.plant.rtus[200].image.di[TankDI.START_WET]:
+                seen["lamp"] = rig.t - t0
+            if "beacon" not in seen and rig.plant.rtus[100].image.co[1]:
+                seen["beacon"] = rig.t - t0
+        for _ in range(300):
+            r.run(1, check)
+            if "beacon" in seen:
+                break
+        self.assertIn("lamp", seen)
+        self.assertIn("beacon", seen)
+        self.assertLess(seen["lamp"], seen["beacon"])
 
 
 if __name__ == "__main__":

@@ -77,6 +77,9 @@ N_TANK = dict(n_co=2, n_di=6, n_hr=1, n_ir=1)
 COIL_MIRROR = {100: 17384, 200: 17392, 300: 17400}     # C1001, C1009, C1017
 INPUT_MIRROR = {100: 17484, 200: 17492, 300: 17500}    # C1101, C1109, C1117
 MW_BASE = 1024
+# PLC-100's last accepted copy of the request block (Shadow, DS2025-DS2064). Internal: only
+# the ladder writes it. A Modbus write here from any host is an attack (detection rule W5).
+SHADOW_BASE = 2024
 
 
 class Status(IntEnum):

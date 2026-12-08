@@ -1,0 +1,30 @@
+{
+  "_comment": "Known-good PLC-100 requests and settings for the demo baseline (HR 1024 + index). Defaults from water/plc/TAG_MAP.md; values marked GUESS there are replaced after commissioning with: python baseline.py save golden.json",
+  "requests": {
+    "MODE_REQUEST": 1,
+    "MANUAL_PUMP": 0,
+    "MANUAL_FILL_A": 0,
+    "MANUAL_FILL_B": 0,
+    "FILL_ENABLE_A": 1,
+    "FILL_ENABLE_B": 1,
+    "PRIORITY": 2,
+    "VENDOR_TEST": 0,
+    "SUPPLY_A": 1,
+    "SUPPLY_B": 1
+  },
+  "settings": {
+    "MIN_RUN_S": 10,
+    "MIN_OFF_S": 10,
+    "MAX_FILL_S": 180,
+    "NO_FLOW": 400,
+    "SHARE_S": 60,
+    "LOW_S": 90,
+    "LSL_MM": 15,
+    "START_MM": 45,
+    "STOP_MM": 100,
+    "HH_MM": 115,
+    "ML_PER_MM_X100": 710,
+    "FILL_TIMEOUT_S": 120,
+    "FT101_K": 17
+  }
+}
