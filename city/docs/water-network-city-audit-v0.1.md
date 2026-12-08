@@ -250,3 +250,67 @@ under Potential Risks.
 3. **Code & doc follow-up PR:** Fix **F2**, **F3**, **F5**, **F6**, **F7** and add **R1**
    skip-on-error/backoff logic, re-run `export.py` and `test_click_program.py`, and regenerate the
    updated schematics (`schematics.py`, `interconnect.py`, `pid.py`).
+
+---
+
+## Implementation and verification notes (for follow-up PRs)
+
+These notes capture the exact build/test commands, invariants, and wire addresses needed to
+implement and verify fixes without introducing regressions:
+
+1. **Required rebuild and test commands:**
+   - After any edit to `water/plc/click/plc100.py` or `tower.py`, regenerate the exported CSVs so
+     they stay in sync with the Python source:
+     ```bash
+     python water/plc/click/export.py
+     ```
+   - Run the full unit test suite from `water/software/` (requires `requirements.txt` installed):
+     ```bash
+     cd water/software && python -m unittest discover -s tests -v
+     ```
+   - Regenerate drawings from `water/docs/drawings/`:
+     - `python schematics.py` (requires `schemdraw`) → updates `pump-station-schematic.{png,svg}`
+       and `tank-site-schematic.{png,svg}`.
+     - `python interconnect.py` and `python pid.py` (require `matplotlib`) → updates
+       `interconnect-plan.png` and `water-v0.5-pid.png`.
+
+2. **F2 rung-ordering invariant (`water/plc/click/plc100.py` lines 272–320):**
+   - Keep `local` (`with rung(Or(local_sw, ~auto)): out(local)`) computed **before** the
+     `accept or refuse HMI writes` block (lines 294–320).
+   - Place the `fall(hmi_ok)` fallback (lines 286–291, dropping `H[MODE_REQ] == 2 → 1` in both `H`
+     and `Sh`) **after** the rollback block and **before** `copy(H[MODE_REQ], mode)` (line 283), so
+     an out-of-range write never leaks into `mode` and `fall(hmi_ok)` still works cleanly.
+   - Regression test to add to `water/software/tests/test_click_program.py`: start a normal AUTO
+     fill (`pump_running == True`), write `r.cmd(Cmd.MODE_REQUEST, 5)`, step `0.5 s`, and assert
+     `r.mw(Cmd.MODE_REQUEST) == 1`, `r.st(Status.MODE) == 1`, and `r.plant.pump_running` stays True.
+
+3. **F3 atomic `FC 16` setpoint write (`water/software/hmi.py`, `hmi_static/index.html`):**
+   - In `water/software/tags.py` lines 132–144, `Cmd.MIN_RUN_S` (index `20`, `HR 1044`) through
+     `Cmd.FT101_K` (index `32`, `HR 1056`) is a **contiguous 13-register block** (no overlap with
+     the unused `13..19` gap).
+   - Add `"ft101_k": Cmd.FT101_K` to `SETPOINTS` (`hmi.py:36–39`) and
+     `["ft101_k", "FT-101 mL per 100 pulses"]` to `SP` (`hmi_static/index.html:123–126`).
+   - For `cmd == "setpoints"`, build the 13-element list from current `mw[20:33]` overlaid with any
+     keys supplied in `v`, send a single `client.write_registers(MW_BASE + Cmd.MIN_RUN_S, vals)`
+     (`FC 16`), and keep the read-back verification (`hmi.py:239–244`). Suricata rule `W1` uses
+     `modbus: access write`, which covers both `FC 6` and `FC 16`; keep the heartbeat at `HR 1024`
+     as `FC 6` so Zeek `Z2` continues to match.
+
+4. **F5 wire addresses for Zeek `Z3` (`water/docs/demo-scenarios.md` lines 276–292):**
+   - `PLC-100` (`172.16.3.50`) polls `PLC-200` (`172.16.3.52`) status bits `C11`–`C16` using `FC 1`
+     at 0-based wire coils **`16394`–`16399`** (`LSL_WET`, `FILL_POWERED`, `SUPPLY_POWERED`,
+     `LSHH_HEALTHY`, `START_WET`, `STOP_WET`).
+   - In `PLC-100`'s 27-register status read (`HR 0`–`26`) to the HMI (`172.16.3.20`), `PUMP_STATE`
+     is `registers[3]`, `BAND_A` is `registers[10]`, and `FLOATS` is `registers[25]` (Tank A bits
+     `0–5` in the same `C11`–`C16` order). Comparing `registers[25] & 0x3F` against `PLC-200`'s
+     live `C11`–`C16` coils catches `VENDOR_TEST` immediately with zero polling-rate false alarms.
+
+5. **R1 `CommStep` skip-on-error and backoff (`water/plc/click/plc100.py` lines 224–245):**
+   - Replace the unconditional `Or(success, error) → next step` transition with:
+     - `step == 0` (`Recv PLC-200`): on `cstat[2]` (success) → `copy(1, step)`; on `cstat[3]`
+       (error) → `copy(2, step)` (skip `Send PLC-200`) and start a per-tower retry backoff timer
+       (e.g., 2–3 s) so healthy `PLC-300` keeps getting polled well under 1 s.
+     - `step == 2` (`Recv PLC-300`): symmetric (`cstat[10]` → `3`; `cstat[11]` → `0` + backoff).
+   - Add a step-level watchdog timer (e.g., `step` unchanged while `receiving`/`sending` for >N s)
+     that advances `step` so a hung transaction cannot freeze the ring permanently.
+
