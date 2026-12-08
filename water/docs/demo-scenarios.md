@@ -1,4 +1,4 @@
-<!-- Markdown copy of the living doc https://claude.ai/artifact/7qxQYhgh94QBykQCRzXGaV (revision 65) as of 2026-12-06. The doc is the source of truth. -->
+<!-- Markdown copy of the living doc https://claude.ai/artifact/7qxQYhgh94QBykQCRzXGaV (revision 65) as of 2026-12-06. The doc is the source of truth. Edited in the repo on 2026-12-08 by the scenario review (water/docs/scenario-review-v0.1.md): fold those edits into the living doc. -->
 
 # Water Station Demo: Presenter Script & Scenario Design
 
@@ -8,7 +8,11 @@ Dec 5, 2026 · @Gregory
 
 The demo runs five scripted scenarios on one water station in about 20 minutes: normal operation, unauthorized control, a frozen display, loss of supervision, and recovery. Every attack is a script the presenter fires from a console, on an isolated network, so each run is repeatable. The audience is CPT 174 classmates and possibly a general audience, so the talk stays understandable without OT background; the technical detail (Modbus function codes, Zeek and Suricata rules) comes as optional asides.
 
-**Story arc.** The audience first learns what normal looks like (towers filling between their floats, one HMI polling once a second). A "vendor" account then takes control and stops the pump. Next the attacker hides the damage by freezing one tower on screen while it visibly drains. Then the operator screen goes dark and the station keeps running on its own. Finally the operator detects, contains, and recovers using local control.
+**Story arc.** The audience first learns what normal looks like (towers filling between their floats, one HMI polling once a second). Then the operator screen goes dark and the station keeps running on its own. A "vendor" account then takes control: it freezes one tower on screen and stops the pump, so the tower visibly drains while the screen says it is fine. Finally the operator detects, contains, and recovers using local control.
+
+**Running order (proposed by the scenario review, 8 Dec).** Scenarios 1, 4, then 2 and 3 as one attack, then 5. Scenario 4 runs while the towers are full; the attack freezes Tank A's display before it stops the pump; recovery follows straight on and refills the towers, so nothing needs re-staging. Run back to back as 1-2-3-4-5, scenario 2 drains Tank A to its floor before scenario 3 can start, and both towers need 2-3 minutes of refilling before scenario 4. Timings in this doc come from the simulator at the GUESS flows; re-time them after the wet bench gate (M1).
+
+**Before every demo and rehearsal.** Run `python baseline.py check` (and `apply` if it reports differences) from the HMI machine. PLC-100 keeps its requests and settings in retentive memory, so neither a power cycle nor a VM snapshot rollback undoes an earlier attack.
 
 **Station setup.** One reservoir and pump (P-101) fill two sector water towers, Tank A (west) and Tank B (east), one at a time. Each tower drains by gravity back to the reservoir as town demand. The towers are **float-only**: each has floats at 15 mm (sector lights and emergency floor), 45 mm (fill start), 100 mm (fill stop) and 115 mm (high-high hard trip). There is no analog level sensor, so the screen shows which band the water is in, not a smooth level. The controllers are three **AutomationDirect CLICK PLUS** PLCs. PLC-100 at the pump station runs the control program and serves the HMI on port 502; it reads and writes the two tower PLCs (PLC-200, PLC-300) with Send/Receive over Modbus TCP. The presenter laptop is the HMI and the monitoring station, fed by a mirror port on the managed switch.
 
@@ -54,7 +58,7 @@ Both towers cycle on their own, filling one at a time between the 45 mm and 100 
 
 |  | Detail |
 | --- | --- |
-| Injection | None. `python panel.py status` and `panel.py demand a 500` set the scene (west sector uses more water). |
+| Injection | None. In the simulator, `python panel.py status` and `panel.py demand a 300` set the scene (west sector uses twice the water). On the board, open Tank A's demand valve HV-203 further before the demo. Keep any demand step below fill − (fill − learned demand) / 1.5, about 368 mL/min in the simulator: a bigger step false-trips the flow-mismatch leak trip (ALARMS2 bit 12) and latches the pump off (scenario review S3). |
 | Towers | A tower calls when its 45 mm float goes dry; the pump fills it to the 100 mm float, then stops. Priority tower first. Mark the float heights on a clear tower. |
 | Screen | Both towers' bands, which tower is filling, pump state, mode AUTO, comms OK, no alarms. |
 | Modbus traffic | Two flows. HMI 172.16.3.20 to the controller once a second: FC 3 reads of HR 0 to 26, FC 1 reads of the coil mirrors, and one FC 6 heartbeat write to HR 1024. PLC-100 to the two tower PLCs (172.16.3.52, .53), round robin about once a second each: FC 1 reads of tower status coils and FC 15 writes of the fill, supply and heartbeat coils. |
@@ -71,6 +75,7 @@ Both towers cycle on their own, filling one at a time between the 45 mm and 100 
 
 - Industrial protocols like Modbus have no login and no encryption. Anything that can reach port 502 can read or write.
 - In OT, knowing normal is most of detection: a short allowlist of who talks to whom and with which functions.
+- Point out the lamp on each tower (XL-203, XL-303): it is wired straight to the tower's 45 mm float and lights for a few seconds each time the tower calls for water. In scenario 3 it stays on.
 - The Local/Remote and Hand-Off-Auto switches at the pump station, and the hard-wired float protection, are part of the design, not afterthoughts.
 - Station protection the scenarios run alongside (damage review, 6 Dec): HAND is hold-to-run and springs back to OFF. Every pump trip latches until RESET on the HMI or Hand-Off-Auto to OFF: an E-stop, the board lifted, a wet drip tray, a fill timeout, a flow mismatch or a low reservoir (ALARMS2 bits 11 to 14). If a rehearsal or a scenario trips the pump, press RESET before the next one, or the towers will not refill. In LOCAL a remote RESET is put back, but HOA to OFF still resets. HR 26 SAFE\_TO\_LIFT tells the crew when the board can be lifted. If PLC-100 stops talking, each tower PLC closes its fill valve on its own after 5 s, which drops FD and stops the pump. A CLICK in STOP turns all its outputs off.
 
@@ -80,7 +85,7 @@ A script on the "vendor" host uses a stolen remote-access login to switch the st
 
 |  | Detail |
 | --- | --- |
-| Injection | Console button "Vendor login" enables the vendor rule on EdgeRouter X #1 (10.99.0.50 to 172.16.3.50 port 502), then runs `vendor_stop.py` on the vendor host. The script writes HR 1025 (MODE\_REQUEST) = 2 (Manual), then HR 1026 (MANUAL\_PUMP) = 0. The pump stops and neither tower fills. *(guess: the rule is pre-staged and toggled by the script, standing in for a stolen VPN or remote-support login)* |
+| Injection | Console button "Vendor login" enables the vendor rule on EdgeRouter X #1 (10.99.0.50 to 172.16.3.50 port 502), then runs `python vendor.py stop` on the vendor host (in the proposed running order, `vendor.py attack a` runs scenarios 2 and 3 as one attack). The script writes HR 1025 (MODE\_REQUEST) = 2 (Manual), then HR 1026 (MANUAL\_PUMP) = 0. The pump stops and neither tower fills. *(guess: the rule is pre-staged and toggled by the script, standing in for a stolen VPN or remote-support login)* PLC-100 answers the routed vendor host only if its gateway is set to 172.16.3.1 (software README, loading step 5). |
 | Towers | With the pump held off, both towers fall under demand, past the 45 mm fill-start float and toward the 15 mm emergency floor. |
 | Screen | Mode changes to MANUAL, pump OFF, bands dropping, then a LOW alarm on the first tower to reach it. The event log shows "mode changed" with no operator action. |
 | Modbus traffic | New TCP session from 10.99.0.50 to port 502. FC 6 write single register, address 1025, value 2. FC 6 write single register, address 1026, value 0. The HMI keeps polling and reads the new mode. |
@@ -95,7 +100,7 @@ The CLICK's project password protects the programming connection, not Modbus TCP
 3. Point at the pump as it stops and the towers start to fall. "Two messages. Switch it to manual, then tell it the pump is off."
 4. Point at the screen. "The screen isn't lying yet. It says manual, pump off. If an operator is watching, they'd see it."
 5. Switch to the Suricata alert. "And the network sensor sees a computer that has never written to this controller suddenly writing to it."
-6. Leave the towers draining into scenario 3, or press "Reset to baseline" first. *(open item: run 2 and 3 as one continuous attack, or reset between?)*
+6. In the proposed running order the test mode was set before the pump stopped, so this flows straight into scenario 3. Run separately, scenario 3 needs the towers refilled first (about 2-3 minutes): Tank A reaches its 15 mm floor about 3.5 minutes after the pump stops.
 
 **Talking points**
 
@@ -110,9 +115,10 @@ The attacker turns on the controller's vendor test mode for one tower, so its ba
 
 |  | Detail |
 | --- | --- |
-| Injection | Console button "Hide it" runs `vendor_freeze.py` from 10.99.0.50. It waits until Tank A is mid-band, writes HR 1034 (VENDOR\_TEST) = 1 (Tank A), then stops the pump as in scenario 2. The program freezes Tank A's BAND\_A (HR 10) and its bits in FLOATS (HR 25) at their last values on the HMI, and masks Tank A's LOW bit in ALARMS1 (HR 4). Control keeps using the real floats. |
+| Injection | Console button "Hide it" runs `python vendor.py attack a` from 10.99.0.50. It waits until Tank A has just finished a fill, writes HR 1034 (VENDOR\_TEST) = 1 (Tank A), then stops the pump as in scenario 2. The program freezes Tank A's BAND\_A (HR 10) and its bits in FLOATS (HR 25) at their last values on the HMI, and masks Tank A's LOW bit in ALARMS1 (HR 4). Control keeps using the real floats. |
 | Towers | Tank A drains under demand, visibly, past its 45 mm float and toward the 15 mm floor. The float-wired lamp XL-203, on Tank A's 45 mm float, lights when the water passes it. |
-| Screen | Tank A's band and floats frozen at a normal-looking step, no alarm on Tank A. Tank B behaves normally, which makes the frozen tower stand out to anyone who looks closely. Mode reads MANUAL. |
+| Screen | Tank A's band and floats frozen at a normal-looking step, no LOW alarm on Tank A. The rest of the screen is not normal: MANUAL, pump OFF, Tank B draining and later LOW, and the beacon on. Only Tank A lies, so the presenter's line is "the screen says *this tower* is fine". VENDOR\_TEST hides only LOW, so Tank A's EMERGENCY alarm (and the west lights going out) appears near the end. |
+| Timing | Simulator, 150 mL/min per sector, from Tank A 69 mm and Tank B 86 mm: XL-203 lights at about 80 s, XL-303 at 125 s, the beacon at 170 s, Tank B LOW on the HMI at 215 s, Tank A EMERGENCY on the HMI at 220 s. The lamp always comes before the beacon (`test_combined_attack_lamp_lights_before_the_beacon`). |
 | Modbus traffic | FC 6 write to HR 1034 (value 1), then the scenario 2 writes, all from 10.99.0.50. After that, every FC 3 status read carries the same BAND\_A and FLOATS bits for Tank A while the PLC-100 reads of PLC-200 show the floats actually changing. |
 | Detection idea | Suricata: write to HR 1034 from any host (rule W2). Zeek physics check: flag when BAND\_A is unchanged for 30 polls while the pump is off and Tank A is calling, or compare the HMI-facing band with PLC-200's raw floats on the same wire (sketch Z3). The lamp XL-203 is the out-of-band check. |
 
@@ -150,13 +156,17 @@ Decided (2026-12-05): options 1 + 4 + 5. The lamps are in the wiring plan as XL-
 
 With options 1 and 5, scenario 3 plays like this. The screen shows 60% and no alarms. The tower visibly drains. Then a lamp wired only to a float lights up, and nothing on the network can turn it off.
 
+### Option: a quieter attack (scenario review S5, not built)
+
+Stay in AUTO and write VENDOR\_TEST = 1 and FILL\_ENABLE\_A = 0 (HR 1031). Tank A stops calling, so there is no LOW alarm and no beacon; the pump keeps cycling Tank B as normal, and the float lamp XL-203 is the only sign until the west lights go out. It needs the test mode to hide Tank A's fill-enable button on the HMI as well, and the beacon no longer fires during the attack. For the team to decide.
+
 ## Scenario 4: Loss of supervision (about 3 min)
 
 The operator screen loses contact with the controller, and the station keeps cycling the tank on its own while a communications alarm makes the loss obvious.
 
 |  | Detail |
 | --- | --- |
-| Injection | Start from baseline (Auto). The presenter physically unplugs the HMI's Ethernet cable at the switch, so the audience sees the cause. Backup: console button that disables the HMI's port on the Ubiquiti switch. A rule on the router would not work, because the HMI and the PLC share VLAN 30 and their traffic never crosses it. *(guess: unplugging is more memorable; tell me if the laptop must stay on the OT network for the Zeek view)* |
+| Injection | Start from baseline (Auto). The presenter physically unplugs the HMI's Ethernet cable at the switch, so the audience sees the cause. Backup: console button that disables the HMI's port on the Ubiquiti switch. A rule on the router would not work, because the HMI and the PLC share VLAN 30 and their traffic never crosses it. If the HMI runs as a VM on the Proxmox host (IP plan), its VLAN 30 traffic shares the host's trunk cable with the vendor VLAN and the management network, so pulling that cable or disabling its switch port also cuts the vendor host and the Zeek web UI. Then either take the HMI VM's link down from the console (Proxmox `link_down=1` on its network device; the mirror NIC stays up, so Z2 still fires), or run `hmi.py` on its own small box with its own cable if the cable pull should stay visible. |
 | Towers | No change. Both keep cycling between their floats. |
 | Screen | After 3 missed polls, a red COMMS LOST banner, values grey with "last updated" time. Inside the controller the heartbeat at HR 1024 stops changing; after 5 s the program raises HMI comms lost (ALARMS2 bit 10) and sets bit 3 in COMMS (HR 22). If the station was in remote Manual, it drops to Auto. |
 | Modbus traffic | Polls and heartbeat writes from 172.16.3.20 stop. The TCP session ends (RST or idle timeout). The PLC-100-to-tower flows carry on unchanged, which is the point. When the cable goes back in, a new session starts and polls resume. |
@@ -181,30 +191,30 @@ The operator screen loses contact with the controller, and the station keeps cyc
 
 The operator cuts off the vendor path, takes local control at the panel, restores the known-good configuration, and proves the process is healthy by checking the tank, not just the screen.
 
-**Starting state.** Recovery needs the compromise in place. Console button "Re-stage compromise" re-runs the scenario 3 script in a few seconds after scenario 4. *(open item: or run the order 1, 4, 2, 3, 5 so the attack flows straight into recovery with no re-stage)*
+**Starting state.** Recovery needs the compromise in place. In the proposed running order (1, 4, 2+3, 5) it follows the combined attack directly, so nothing needs re-staging. Run in the order 1 to 5, the console button "Re-stage compromise" re-runs `vendor.py attack a --now` after scenario 4.
 
 |  | Detail |
 | --- | --- |
-| Injection | Presenter actions, not scripts, in this order. (1) Contain: console button "Revoke vendor" disables the router rule and the vendor account. (2) Local: flip the LOCAL/REMOTE toggle (SIM toggle 1 on PLC-100) to LOCAL. The program now puts back every remote write, including mode, ACK and RESET. (3) Restore: write MODE\_REQUEST = Auto and VENDOR\_TEST = 0 from the HMI, and compare the running PLC-100 project with the golden copy (CLICK software project compare). (3b) Harden, optionally: turn on the CLICK's Modbus TCP IP allow-list so only 172.16.3.20 and the tower PLCs are accepted. (4) Verify: watch the towers. (5) Return the toggle to REMOTE. |
+| Injection | Presenter actions, in this order. (1) Contain: console button "Revoke vendor" disables the router rule and the vendor account. (2) Local: flip the LOCAL/REMOTE toggle (SIM toggle 1 on PLC-100) to LOCAL. The program now runs on operating settings written into the program itself: AUTO, both fills and supplies on, test mode off. It ignores remote requests, ACK and RESET, and a write to its internal copy of the requests (HR 2024-2063) cannot change them either. This step clears VENDOR\_TEST. (3) Check: from the HMI machine run `python baseline.py check`, which compares PLC-100's requests, settings and internal copy with `golden.json` and prints a fingerprint. A CLICK software project compare shows the program is unchanged, but the attack changed data, not the program, so the compare alone would report a match. (3b) Harden, optionally: turn on the CLICK's Modbus TCP IP allow-list so only 172.16.3.20 and the tower PLCs are accepted (if the firmware offers one). (4) Verify: watch the towers. (5) Return the toggle to REMOTE; if step 3 showed differences, run `python baseline.py apply`. |
 | Towers | In Auto the pump refills the low tower and the bands climb. The lamp XL-203 clears when Tank A passes its 45 mm float. |
-| Screen | Tank A's band jumps from the frozen value to the real one the moment VENDOR\_TEST clears. Mode shows LOCAL, then AUTO. Event log shows the revoke, the restore and the hash check. |
+| Screen | Tank A's band jumps from the frozen value to the real one the moment the toggle goes to LOCAL. Mode shows AUTO with LOCAL. The baseline check's fingerprint matches the known-good file. |
 | Modbus traffic | The vendor script keeps retrying: the router now drops it (TCP SYNs with no reply). PLC-100 does not refuse writes in LOCAL with a Modbus exception; it accepts them and the program copies the active value back on the next scan, so the HMI reads back the old value. The restore writes come only from 172.16.3.20. Reads continue as in baseline. |
 | Detection idea | Zeek `conn.log` shows the blocked vendor attempts (S0 state). Confirm the post-recovery traffic matches the scenario 1 baseline again. Optional: flag "ignored writes", where a write to HR 1025 is followed by a read showing a different value (Z4). |
 
 **Presenter script**
 
 1. "The alerts fired. Step one isn't fixing the pump, it's closing the door." Press "Revoke vendor".
-2. Turn the key switch to LOCAL. "Now the station only takes orders from a person standing here. It even ignores a remote acknowledge or reset."
+2. Flip the LOCAL toggle. "Now the station runs on settings built into its program. It ignores remote commands, even an acknowledge or a reset." Point at the screen jump. "There's the real level for the west tower. The screen had it frozen while the tower was nearly empty."
 3. Point to the vendor terminal still retrying. "The attacker is still trying, and getting nothing."
-4. Restore the known-good settings. "We don't trust the current settings or even the program. We load what we saved before the incident and check the fingerprint matches."
-5. Point at the screen jump. "There's the real level for the west tower. The screen had it frozen while the tower was nearly empty."
-6. Watch the tower refill, then turn the key back to REMOTE. "We trust the screen again only after the tower agrees with it."
+4. Run the baseline check. "We don't trust the current settings or even the program. We compare them with what we saved before the incident and check the fingerprint matches. The program never changed: the attack only changed settings, which is why checking the program alone isn't enough."
+5. Watch the pump refill the low tower and the lamp go out.
+6. Flip the toggle back to REMOTE. "We trust the screen again only after the tower agrees with it."
 
 **Talking points**
 
 - Recovery order: contain, take local control, restore known-good, verify physically, then return to normal.
 - Recovery depends on preparation: a saved configuration and program, a way to cut remote access fast, and staff who can run the station by hand.
-- Note the gap the review found: today LOCAL only works because the program puts writes back. If an attacker is faster than the scan, or the switch is in REMOTE, that protection is softer than "a person standing here" sounds. Say that honestly.
+- Say honestly what LOCAL is: a software lock in a PLC whose whole memory is writable over Modbus. The operating requests now come from constants in the program, which no write can reach, but settings such as timers can still be changed within their limits by a write to the PLC's internal copy (detection rule W5 catches that), and in REMOTE every request is open to any client. Real sites back local control with hardware.
 - Afterwards: rotate shared passwords, require MFA and time-limited vendor access, lock down or remove the test mode, and keep the detections from this demo.
 - Ties to EPA and CISA guidance for water systems on remote access and exposed HMIs. *(guess: a slide citing a specific advisory may help)*
 
@@ -224,6 +234,8 @@ alert modbus !172.16.3.20 any -> 172.16.3.50 502 (msg:"WATER Modbus write from n
 alert modbus any any -> 172.16.3.50 502 (msg:"WATER write to VENDOR_TEST HR1034"; flow:to_server,established; modbus: access write holding, address 1034; classtype:attempted-admin; sid:9100002; rev:1;)
 ```
 
+W2 keys on the request's start address, so a block write (FC 16) that starts below HR 1034 and covers it, or a write to PLC-100's internal copy at HR 2034, does not match; W1 and W5 still catch those.
+
 **Suricata W3, any coil write to PLC-100 (bonus)**
 
 The HMI writes only holding registers, so any coil write to PLC-100 (Y outputs from 8192, C bits and the HMI mirrors from 16384) is unexpected.
@@ -240,7 +252,18 @@ Only PLC-100 writes the tower PLCs' fill, supply and heartbeat coils. A write fr
 alert modbus !172.16.3.50 any -> [172.16.3.52,172.16.3.53] 502 (msg:"WATER tower PLC written by a host other than PLC-100"; flow:to_server,established; modbus: access write; classtype:attempted-admin; sid:9100004; rev:1;)
 ```
 
+**Suricata W5, a write outside the HMI request block (scenario review S1)**
+
+The HMI writes only HR 1024-1063. A write anywhere else on PLC-100, from any host including the HMI, is unexpected: the internal copy of the requests (HR 2024-2063), the status registers, the counters. This also covers a compromised HMI, which W1 does not.
+
+```
+alert modbus any any -> 172.16.3.50 502 (msg:"WATER write below the HMI request block"; flow:to_server,established; modbus: access write holding, address <1024; classtype:attempted-admin; sid:9100005; rev:1;)
+alert modbus any any -> 172.16.3.50 502 (msg:"WATER write above the HMI request block"; flow:to_server,established; modbus: access write holding, address >1063; classtype:attempted-admin; sid:9100006; rev:1;)
+```
+
 The CLICK project password guards the programming software, not Modbus, so watch the Modbus writes.
+
+**Where to mirror.** Every flow scenarios 1 to 5 use touches PLC-100 (the HMI, the vendor host, and PLC-100's Send/Receive to the towers), so one mirror of PLC-100's switch port is enough for W1-W3, W5 and Z1-Z4. Only W4 needs the tower PLC ports.
 
 **Zeek Z1, new Modbus client (scenario 2).** Alert on any `conn.log` originator to 172.16.3.50 port 502 other than 172.16.3.20, and on `modbus_detailed.log` rows whose `func` starts with WRITE from that host.
 
@@ -299,7 +322,12 @@ Z2 and Z3 go in one script file, so Z3 can use the hmi constant from the module.
 
 - [ ] v2.x: when HMIs move to the supervisory zone (172.16.0.0/24), update the HMI address in the Suricata rule 9100001 and Zeek Z1, and add the EAS controller 172.16.4.50 to Z1's allowed read-only clients.
 - [ ] Vendor host behind EdgeRouter X #2: a separate device, or a VM on the presenter laptop?
-- [ ] Run scenarios 2 and 3 as one continuous attack, or reset between them?
-- [ ] Running order: 1-2-3-4-5 with a re-stage before recovery, or 1-4-2-3-5?
-- [ ] How does the "Restore known-good" step show that PLC-100 runs the golden project: CLICK software project compare, or a version number held in a DS register?
+- [ ] Run scenarios 2 and 3 as one continuous attack, or reset between them? Proposed: one attack, `vendor.py attack a` (scenario review S4).
+- [ ] Running order: 1-2-3-4-5 with a re-stage before recovery, or 1-4-2-3-5? Proposed: 1, 4, 2+3, 5 (scenario review S4).
+- [ ] How does the "Restore known-good" step show that PLC-100 runs the golden project: CLICK software project compare, or a version number held in a DS register? Proposed: `baseline.py check` for the settings (fingerprint) plus a project compare for the program (scenario review S2).
 - [ ] Does the CLICK PLUS firmware in use offer a Modbus TCP IP allow-list, and how many connections does it accept at once?
+- [ ] Presenter console buttons (Vendor login, Hide it, Revoke vendor, Re-stage, Reset to baseline) and the EdgeRouter X #1 vendor-rule toggle: not built yet.
+- [ ] Scenario 3: keep the current attack, or the quieter one (FILL\_ENABLE\_A = 0, scenario review S5)?
+- [ ] Scenario 4 with the HMI as a VM: link down from the console, or a separate HMI box?
+- [ ] After the wet bench gate (M1): set the real demand inside the S3 limit and re-time every scenario.
+- [ ] A camera on the towers to the projector, so the back of the room can read the jars and lamps.

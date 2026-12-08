@@ -29,8 +29,8 @@ truth). Hydraulics, floats and setpoints come from `../docs/water-system-v0.5.md
    python hmi.py             # operator screen on http://127.0.0.1:8080
    ```
 3. Use the presenter panel in another window: `python panel.py status`, `python panel.py --help`
-4. Tests: `python -m unittest discover -s tests -v` (30 scenarios run the three ladder programs
-   against the simulator, about 4 minutes).
+4. Tests: `python -m unittest discover -s tests -v` (37 tests run the three ladder programs
+   against the simulator, about 6 minutes).
 
 `clickplc.py` runs the same pyrung programs that are exported to the real PLCs, inside pyrung's
 scan engine, and serves each one with pyclickplc's CLICK Modbus server, so the HMI and attack
@@ -73,8 +73,9 @@ firmware: commissioning happens on the real PLCs.
   see flow within 2 s, or if no fill valve has power (FD) for 2 s.
 - **Modes.** The Hand-Off-Auto switch on the control panel and the LOCAL/REMOTE toggle (SIM toggle 1 on PLC-100). HAND is hard-wired: K1
   runs the pump and K-HAND opens both fill valves, still behind the LSHH relays. LOCAL makes the
-  HMI view-only: the PLC puts back every remote write, including ACK and RESET. In REMOTE the HMI
-  picks OFF, AUTO or MANUAL.
+  HMI view-only: the operating requests come from constants in the program (AUTO, fills and
+  supplies on, test mode off), so remote writes, ACK and RESET are ignored; settings keep their last
+  accepted values. In REMOTE the HMI picks OFF, AUTO or MANUAL.
 - **Hard-wired protection** the software cannot override: LSHH relays cut the fill valves, the K1
   chain (E-stop, board-down switch ZS-001, LSLL-100) cuts the pump, and each sector's lights are
   wired through its low float.
@@ -94,13 +95,16 @@ firmware: commissioning happens on the real PLCs.
 
 ## Mapping to the five presenter scenarios
 
+Proposed running order: 1, 4, then 2 and 3 as one attack, then 5 (`../docs/scenario-review-v0.1.md`).
+Before each demo or rehearsal: `python baseline.py check` (`apply` to fix differences).
+
 | Scenario | How to run it |
 |---|---|
-| 1. Normal operation | Just run it. `python panel.py demand a 500` makes the west sector use more water |
-| 2. Unauthorized control | From another machine, write HR 1025 (`MODE_REQUEST`) = 0 or 2, or HR 1026 (`MANUAL_PUMP`) on the PLC's port. Modbus has no authentication |
-| 3. Misleading display | Write HR 1034 (`VENDOR_TEST`) = 1: Tank A's level and float lamps freeze on the HMI and its LOW alarm is hidden there, while control carries on. The beacon and the tower's float-wired lights still tell the truth |
+| 1. Normal operation | Just run it. `python panel.py demand a 300` makes the west sector use more water (keep demand steps inside the limit in TAG_MAP, alarm bit 6) |
+| 2. Unauthorized control | `python vendor.py stop --sim`: writes HR 1025 (`MODE_REQUEST`) = 2 and HR 1026 (`MANUAL_PUMP`) = 0. Modbus has no authentication |
+| 3. Misleading display | `python vendor.py attack a --sim` (scenarios 2 and 3 as one attack) or `python vendor.py freeze a --sim`: HR 1034 (`VENDOR_TEST`) = 1 freezes Tank A's level and float lamps on the HMI and hides its LOW alarm there, while control carries on. The beacon and the tower's float-wired lights still tell the truth |
 | 4. Loss of supervision | Close the HMI. AUTO continues; `panel.py offline 200 on` pulls Tank A's PLC network cable and shows its failsafe |
-| 5. Recovery | `panel.py local on` (remote writes, ACK and RESET are refused), then fix, RESET, `panel.py clear` |
+| 5. Recovery | `panel.py local on` (LOCAL applies the program's operating settings: the test mode clears, and remote writes, ACK and RESET are refused), `python baseline.py check --sim`, then `panel.py local off` and `python baseline.py apply --sim` |
 
 ## Files
 
@@ -117,6 +121,8 @@ firmware: commissioning happens on the real PLCs.
 | `process_sim.py` | Water, pump, floats, valves and each PLC's field I/O |
 | `hmi.py`, `hmi_static/index.html` | Operator screen: overview, control, alarms, trend, settings, event log |
 | `panel.py` | Presenter's switches and fault injection |
+| `vendor.py` | The vendor attacker for scenarios 2 and 3: status, stop, freeze, attack |
+| `baseline.py`, `golden.json` | Put PLC-100 back to the known-good requests and settings, and check it (before each demo; scenario 5) |
 | `modbus_image.py` | Thin wrapper so all pymodbus server code lives in one place |
 | `tests/test_click_program.py` | Runs the ladder programs against the simulator |
 

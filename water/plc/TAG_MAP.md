@@ -5,7 +5,11 @@ pyrung in `click/plc100.py` (PLC-100) and `click/tower.py` (PLC-200 and PLC-300)
 nickname and ladder files exported from them are in `click/export/`. The Python names for the
 HMI and simulator are in `../software/tags.py`. If they ever disagree, fix them to match this file.
 
-Last change: 2026-12-06, controller moved from OpenPLC on a Pi with three ESP32 RTUs to three
+Last change: 2026-12-08, scenario review v0.1 (`../docs/scenario-review-v0.1.md`): the shadow
+block (HR 2024-2063) is range-checked and no longer drives LOCAL, LOCAL takes its operating
+requests from constants in the program, VENDOR_TEST is cleared at power-up, and a refused
+MODE_REQUEST no longer reaches the mode for one scan (audit F2). On 2026-12-06 the controller
+moved from OpenPLC on a Pi with three ESP32 RTUs to three
 donated CLICK PLUS PLCs, one per site. Every holding register number the HMI, scenario scripts
 and Zeek rules use is unchanged. Before that: network section follows the IP plan, hardware
 damage-review fixes (leak trips, latched K1 trip, MANUAL ends at the fill-stop float, setpoint
@@ -176,7 +180,7 @@ status and mirror bits every scan.
 | 1031 | 7 | FILL_ENABLE_A | 0/1 | 1 |
 | 1032 | 8 | FILL_ENABLE_B | 0/1 | 1 |
 | 1033 | 9 | PRIORITY | 1 Tank A first, 2 Tank B first | 2 |
-| 1034 | 10 | VENDOR_TEST | **deliberate weakness** for scenario 3: 1 Tank A, 2 Tank B | 0 |
+| 1034 | 10 | VENDOR_TEST | **deliberate weakness** for scenario 3: 1 Tank A, 2 Tank B. Cleared at power-up and in LOCAL | 0 |
 | 1035 | 11 | SUPPLY_A | sector supply valve XV-202 0/1 | 1 |
 | 1036 | 12 | SUPPLY_B | XV-302 0/1 | 1 |
 | 1044 | 20 | MIN_RUN_S | 5-600 | 10 |
@@ -200,10 +204,25 @@ limit (1.5 x the biggest band), and the HMI drawing. The v0.5 values are GUESSES
 jar is measured; put the measured numbers there. They must rise in order (LSL < start < stop < HH).
 
 **Write rules.** A CLICK cannot refuse a Modbus write to a DS register, so PLC-100 puts refused values back on the
-next scan and the HMI reads back to see it. In LOCAL every request above is put back,
-including ACK and RESET; only the HMI heartbeat is taken. In REMOTE, if any value is out of range, every request
-and setting (except the heartbeat) is put back to the last accepted set. If the HMI heartbeat stops while MODE_REQUEST is MANUAL, the PLC drops to
-AUTO and clears the manual requests.
+next scan and the HMI reads back to see it. The last accepted set is kept in the shadow block below.
+
+- In REMOTE, if any value is out of range, every request and setting (except the heartbeat) is put
+  back to the last accepted set. MODE_REQUEST is checked before it reaches the mode, so a refused
+  value never acts for a scan (audit F2).
+- In LOCAL, and whenever HOA is not in AUTO, the operating requests (HR 1025-1036) come from
+  constants in the program: MODE_REQUEST AUTO, no manual requests, ACK and RESET ignored, both fill
+  enables and both supplies on, PRIORITY 2, VENDOR_TEST 0. Neither a remote request nor a write to
+  the shadow block can change them. Settings (HR 1044-1063) keep their last accepted values. Only
+  the HMI heartbeat is taken.
+- If the HMI heartbeat stops while MODE_REQUEST is MANUAL, the PLC drops to AUTO and clears the
+  manual requests.
+- VENDOR_TEST is cleared at power-up. The block is retentive, and everything else in it is kept.
+
+**Shadow block, HR 2024-2063 (DS2025-DS2064): internal.** PLC-100's last accepted copy of
+HR 1024-1063, in the same index order. Only the ladder writes it. It is range-checked with the same
+limits every scan and falls back to the program defaults if it fails. Any Modbus write to it is an
+attack (detection rule W5 in `../docs/demo-scenarios.md`). In LOCAL a write here can still change a
+setting within its range. `../software/baseline.py check` compares it with the request block.
 
 ## Alarm bits
 
@@ -217,7 +236,7 @@ Tank (ALARMS1, Tank A bits 0-7, Tank B bits 8-15):
 | 3 | HIGH-HIGH | LSHH-x01 tripped, fill valve cut in hardware |
 | 4 | FLOATS DISAGREE | a float wet above a dry one for 3 s, or LSHH made with LSH dry for 0.5 s. Latched until RESET |
 | 5 | COMMS | no fresh data from the tower PLC for 3 s (its heartbeat bit C17 stopped changing, or Receive fails) |
-| 6 | FLOW MISMATCH / NO PROGRESS | delivered flow less the sector's demand exceeds 1.5 x the biggest band (about 585 mL for the v0.5 jar) with no float changing, or the tower filled for FILL_TIMEOUT_S with no float changing. Latched, and trips the pump (station bits 11, 12) |
+| 6 | FLOW MISMATCH / NO PROGRESS | delivered flow less the sector's demand exceeds 1.5 x the biggest band (about 585 mL for the v0.5 jar) with no float changing, or the tower filled for FILL_TIMEOUT_S with no float changing. Latched, and trips the pump (station bits 11, 12). A sudden rise in demand can false-trip it, because the demand estimate is learned between floats: keep a step below fill − (fill − learned demand) / 1.5 (about 368 mL/min in the simulator) |
 | 7 | VALVE | fill valve power does not match the command for 3 s (not in HAND) |
 
 Station (ALARMS2): 0 reservoir LOW (LSL-100 dry, water missing from the loop), 1 reservoir
@@ -273,3 +292,5 @@ the HMI's horn indicator) is on while an alarm is unacknowledged.
 - Confirm on the bench: the divider threshold (3.0 V), the FT-101 pulse rate against the scan
   time, and how many Modbus TCP connections a C2-01CPU serves at once.
 - Assign AD1 (and AD2 on the towers) to DF1/DF2 in the CLICK analog setup, 0-10.0 V.
+- After commissioning, record the measured settings as the demo baseline:
+  `python ../software/baseline.py save ../software/golden.json`.

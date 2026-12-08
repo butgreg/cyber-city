@@ -85,7 +85,9 @@ EdgeRouter X**. That covers the router and switch, so the concept's travel route
 A Proxmox host, perhaps a laptop, runs everything that doesn't need real hardware. Classmates'
 projects then share the board by adding VMs instead of more boxes, and every VM can be rolled back
 to a known-good snapshot before each demo or class session, so nothing from an earlier session or
-attack stays armed.
+attack stays armed on the VMs. The PLCs are not VMs: PLC-100 keeps its requests and settings in
+retentive memory, so also run `water/software/baseline.py check` (and `apply`) before each demo
+(water scenario review v0.1).
 
 ### What runs where
 
