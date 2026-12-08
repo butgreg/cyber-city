@@ -123,7 +123,8 @@ and a ladder CSV per program for import (`water/plc/click/export/`).
 
 ## Parts list changes
 
-Against the parts list in `wiring-plan-v2.md`:
+The combined, current list with checked sources is `parts-list-v0.1.md`. Against the parts list
+in `wiring-plan-v2.md`:
 
 | # | Item | Change | Effect |
 |---|---|---|---|
