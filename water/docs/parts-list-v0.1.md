@@ -7,7 +7,8 @@ or design doc changes a part, that doc wins and this list gets fixed.
 
 Prices marked **(7 Dec)** come from a vendor page read on 7 Dec 2026 (sources at the end). Other
 prices are the earlier estimates from `wiring-plan-v2.md` (**GUESS**). Amazon, DigiKey, Mouser,
-Jameco, Littelfuse and McMaster block automated page reads, so those listings are
+Jameco, Littelfuse and McMaster block automated page reads. Prices and specs marked
+**(owner, 7 Dec)** were read from those listings by hand; anything else from them is
 **unverified**: check the "must meet" column against the listing before ordering.
 
 ## Buy in two stages
@@ -15,7 +16,7 @@ Jameco, Littelfuse and McMaster block automated page reads, so those listings ar
 The valves and the pump are the biggest risk (review item M1 and the wet bench gate in
 `v1-execution-risks-v0.1.md`). Buy only stage 1 first.
 
-1. **Stage 1, bench test:** the pump, one or two candidate valves (U.S. Solid first, see Valves),
+1. **Stage 1, bench test:** the pump, two candidate valves (one U.S. Solid and one of the Amazon pick, see Valves),
    their thread adapters, 1 m of tubing, one needle valve, the flow sensor, the 12 V supply, the
    F1 and F2 fuses and holders, two relays with sockets, a few 1N4007 diodes, the PC817 module and
    10k resistors. Together with one donated CLICK kit this covers the wet bench gate and the CLICK
@@ -33,15 +34,16 @@ demo (the supply valves are always open), so a stated duty rating and low coil p
 preferred; the load budget assumed up to 1.1 A); orifice 2.5 mm or larger if possible (a 1.5 mm
 orifice may choke the fill and the drain); 1/4 in port.
 
-No source checked states both a 0 psi minimum and a continuous-duty coil. The bench test decides.
+No source checked states both a 0 psi minimum and a continuous-duty coil. The bench test decides:
+buy one U.S. Solid and one Amazon valve (about $24) and keep the one that passes.
 
 | Candidate | What the page says | Fit | Price |
 |---|---|---|---|
-| U.S. Solid 1/4 in nylon body, NC, NBR, 12 V DC ([ussolid.com](https://ussolid.com/products/u-s-solid-electric-solenoid-valve-1-4-12v-dc-solenoid-valve-plastic-nylon-body-normally-closed-nbr-seal-html)) | Direct-acting, "works from zero pressure" but the minimum is given as "less than 0.1 bar"; **5 W coil**; energise for less than 8 hours at a time; 2.5 mm orifice, Cv 0.23; NPT or G thread | **First bench candidate**: cheap, cool coil, bigger orifice. A demo is well under 8 hours. Order the NPT thread | $13.09 (7 Dec), in stock |
+| U.S. Solid 1/4 in nylon body, NC, NBR, 12 V DC ([ussolid.com](https://ussolid.com/products/u-s-solid-electric-solenoid-valve-1-4-12v-dc-solenoid-valve-plastic-nylon-body-normally-closed-nbr-seal-html)) | Direct-acting, "works from zero pressure" but the minimum is given as "less than 0.1 bar"; **5 W coil**; energise for less than 8 hours at a time; 2.5 mm orifice, Cv 0.23; NPT or G thread | **Bench candidate 1**: cheap, cool coil, bigger orifice. A demo is well under 8 hours. Order the NPT thread | $13.09 (7 Dec), in stock |
 | Tameson ST-DA 1/4 in nylon, EPDM, 12 V DC, ST-DA014N030E-012DC ([tameson.com](https://tameson.com/products/st-da014n030e-012dc-solenoid-valve-2way-014inch-nylon-0-8bar-epdm)) | Direct operating, "no pressure differential is required", 0-8 bar; 3 mm orifice, Kv 0.2; G 1/4 (BSP) thread, NPT on request; coil power and duty not stated | Second candidate. Sells only to registered businesses (school purchasing may qualify). Needs G-thread adapters unless NPT is requested | $40.14 (7 Dec), in stock |
 | Tameson CM-DA 1/4 in brass, FKM, 12 V DC | Search listing only (page rate-limited): direct operating, 0-10 bar, 2 mm orifice | Possible; coil power and duty unknown | not read |
 | ASCO 8262H series, 12 V DC (Zoro, SupplyHouse) | Search listing only (pages blocked): direct-acting, 0 psi minimum | Industrial valve; likely the most reliable and the most expensive | not read |
-| Amazon B0D8XT47B2, 1/4 in brass, "zero pressure start", 1.5 mm orifice (the `wiring-plan-v2.md` pick) | Not readable (Amazon blocks reads); out of stock on 5 Dec | Smallest orifice of the list | about $11 each (**GUESS**) |
+| Amazon B0D8XT47B2, 1/4 in brass, 1.5 mm orifice (the `wiring-plan-v2.md` pick) | In stock; "2/2-way mini Direct Acting Brass Normally closed Valve ... zero pressure start"; coil watts and duty not stated **(owner, 7 Dec)** | **Bench candidate 2**. Smallest orifice of the list, so check the drain rate | about $11 each (**GUESS**) |
 
 Not suitable: **motorized ball valves.** They open at zero pressure and run cool, but they stay where
 they are when power is lost. That breaks the fail-safe design: the LSHH relay cutting the fill
@@ -55,7 +57,7 @@ primed in about 35 mm of water (bench test, review item M2).
 
 | Candidate | What the page says | Fit | Price |
 |---|---|---|---|
-| Amazon B07R39RSRZ, 12 V 6 W food-grade brushless submersible, 2 L/min (the `wiring-plan-v2.md` pick) | Not readable (Amazon blocks reads) | Current draw and lift to confirm on the listing | about $12 (**GUESS**) |
+| Amazon B07R39RSRZ, 12 V 6 W food-grade brushless submersible (the `wiring-plan-v2.md` pick) | 12 V DC, 500 mA maximum, 6 W, 2 L/min, rated for 24-hour duty, water 0-65 °C, inlet about 9.8 mm, outlet about 6.8 mm, 64 g; **no head or lift figure** **(owner, 7 Dec)** | Meets the current and duty spec; the outlet is a stretch fit in 1/4 in ID tube. Whether it still gives 0.8 L/min at 0.4 m lift is the bench test | about $12 (**GUESS**) |
 | ROTEK D01VP via IBSPOT ([ibspot.com](https://ibspot.com/products/food-grade-mini-centrifugal-pump-with-brushless-dc-motor-housing-d01vp-12vdc-2-5l-min-or-1mws)) | 12 V DC (8-14 V), 0.37 A, 2.5 L/min at 0 m, 1.0 m maximum head, "can be used permanently submerged" (IP65), food grade, 6.5 mm outlet nozzle | Meets the spec on paper: roughly 1.5 L/min at 0.4 m if the curve is straight (**GUESS**). Page partly read: confirm brand, model and dimensions; ships from Germany | $116.39 + $11.99 shipping (7 Dec) |
 
 Fallback from `water-system-v0.5.md`: an external self-priming 12 V diaphragm pump beside the tub.
@@ -72,8 +74,20 @@ enough that four fit in a 95 mm lid with 5 mm clearance around each float's trav
 
 | Candidate | What is known | Fit | Price |
 |---|---|---|---|
-| Amazon B0DW8TT9LM float switch 10-pack, 12/24 V (the `wiring-plan-v2.md` pick), 2 packs | Not readable | Check body size, thread, 0.5 A rating and reversibility on the listing | about $12 a pack (**GUESS**) |
-| Littelfuse (Hamlin) 59630 series (DigiKey, Mouser, Newark) | Search listings only (Littelfuse and RS pages blocked): M8 x 1.25 thread, 10 W; the -1 variant is NO, 0.5 A | A datasheet part. Float size and whether it can be flipped are **not confirmed** | not read |
+| Amazon B0DW8TT9LM float switch 10-pack, 12/24 V (the `wiring-plan-v2.md` pick), 2 packs | 10 W, 0.5 A switching, 1 A carry, 110 V DC; contact resistance given as "100 OHM" maximum **(owner, 7 Dec)** | Ratings meet the spec. 100 ohm is probably 100 milliohm: measure on arrival, because 100 ohm in series would starve a relay coil. Body size, thread and reversibility not listed: check on arrival | about $12 a pack (**GUESS**) |
+| Littelfuse (Hamlin) 59630 series, DigiKey (datasheet 59630, rev. 04/29/19) | M8 x 1.25 thread with nut; float 23.7 mm diameter, body about 43.7 mm long; type 1 (NO) and type 4 (NC): 10 W, 200 V DC, 0.5 A switching, 1.2 A carry, 0.2 ohm; 300 mm 24 AWG leads. The datasheet does not describe flipping the float, so **order the sense** | Meets the spec with a datasheet. The body is short, so it screws by its M8 thread into the printed stem sleeve `water-system-v0.5.md` already calls for, with the leads up the sleeve. Check the four 23.7 mm floats, standpipe and inlet on the 1:1 lid template; the whole tree must pass the jar neck | $8.69 each at DigiKey **(owner, 7 Dec)**; 13 = about $113 |
+
+If the 59630 is chosen, order by the sense each float needs (from `wiring-plan-v2.md` and
+`click-wiring-v0.1.md`):
+
+| Order code | Contacts | Qty | Floats |
+|---|---|---|---|
+| 59630-1-T-02-A | NO: closed when the float is up (wet) | 6 | LSLL-100, LSL-100, LSL-201, LSL-301, LSH-201, LSH-301 |
+| 59630-4-T-02-A | NC: closed when the float is down (dry) | 7 | LSL-202, LSL-302 (lamp on below fill start), LSHH-201, LSHH-301, TF-A, TF-B, TF-S |
+
+One or two spares of each are worth having. A drip-tray float needs enough water depth in the tray
+to lift its float about 5 mm (datasheet activation figure): mount it through the tray floor or on a
+low bracket.
 
 ### Flow sensor FT-101 (1)
 
@@ -94,8 +108,8 @@ terminals for mains in the panel breaks that rule).
 
 | Candidate | What the page says | Fit | Price |
 |---|---|---|---|
-| BINZET 12 V 10 A adapter (Amazon B00Z9X4GLW, the `wiring-plan-v2.md` pick) | Not readable | UL listing to confirm on the listing | about $20 (**GUESS**) |
-| Mean Well GST160A12-R7B ([datasheet](https://www.meanwell.com/Upload/PDF/GST160A/GST160A-SPEC.PDF)), sold by Jameco, DigiKey, Mouser | 12 V, 0-11.5 A; UL 62368-1; IEC320-C14 inlet; standard output plug R7B (4-pin DIN). A barrel plug is only a custom order | Meets the spec with margin. Needs a C13 mains cord. Cut the R7B plug and land the leads on the panel terminal block, or buy a mating 4-pin DIN jack | not read |
+| BINZET 12 V 10 A adapter (Amazon B00Z9X4GLW, the `wiring-plan-v2.md` pick) | The listing says it is UL listed **(owner, 7 Dec)** | Meets the spec; worst case uses 74 % of it | about $20 (**GUESS**) |
+| Mean Well GST160A12-R7B ([datasheet](https://www.meanwell.com/Upload/PDF/GST160A/GST160A-SPEC.PDF)), sold by Jameco, DigiKey, Mouser | 12 V, 0-11.5 A; UL 62368-1; IEC320-C14 inlet; standard output plug R7B (4-pin DIN). A barrel plug is only a custom order | Meets the spec with margin. Needs a C13 mains cord. Cut the R7B plug and land the leads on the panel terminal block, or buy a mating 4-pin DIN jack | $52.40, 735 in stock **(owner, 7 Dec)** |
 
 ### Hand-Off-Auto switch HS-101 (1)
 
@@ -104,8 +118,11 @@ ON-OFF-(ON) switch mounted with the momentary side as HAND); pole A carries the 
 12 V DC (rate it for at least 3 A DC); pole B switches 24 V signals to X001 and X002. Not
 ON-OFF-ON (HAND would stay on) and not (ON)-OFF-(ON) (AUTO would spring back).
 
-- C&K 7000 series **7207** (DP On-Off-Mom), 5 A at 28 V DC, per distributor listings. The C&K
-  datasheet was blocked, so confirm the function code and pick a panel-mount, solder-lug version.
+- **C&K 7207SYZQE**, built from the C&K 7000 series datasheet's ordering code (the same pattern as
+  its example 7201SYZQE): 7207 = DP On-Off-Mom., S = standard bat lever 0.420 in, Y = threaded
+  keyway bushing 0.350 in (nuts supplied), Z = solder lugs, Q = silver contacts rated 5 A at
+  120 V AC or 28 V DC, E = epoxy seal. Mount it with the momentary position (3) as HAND. DigiKey
+  stock and price not checked.
 - A 22 mm industrial selector would look better on the panel. AutomationDirect's 3-position
   selectors found are spring return from both sides or maintained, not one of each. Rockwell's
   800F range has "spring return from left" versions at a much higher price.
@@ -196,9 +213,9 @@ Est. = an estimate (**GUESS**, mostly from `wiring-plan-v2.md`) unless marked (7
 | CLICK PLUS kit (C2-01CPU, C2-08DR-6V, C0-08CDR, C0-08SIM, 24 V wall adapter) | 3 | As donated. Check each adapter's output is isolated from mains earth before tying the 0 V buses | Donated | $0 |
 | atolla ZH-301 USB hub with Ethernet (programming) | 1 | | On hand (**GUESS**) | $0 |
 | EdgeRouter X, Ubiquiti switch | 2 + 1 | Switch model, port count and mirroring still to confirm (IP plan) | On hand | $0 |
-| 12 V supply, 10 A or more | 1 | See 12 V supply | See 12 V supply | $20 |
+| 12 V supply, 10 A or more | 1 | See 12 V supply | See 12 V supply | $20-52 |
 | C13 mains cord | 1 | Only for an IEC-inlet supply such as the GST160A12 | Any | $5 |
-| GFCI power strip or plug-in GFCI adapter | 1 | UL listed | Hardware store, unless on hand | $20 |
+| GFCI power strip or plug-in GFCI adapter | 1 | UL listed | Hardware store (none on hand) | $20 |
 
 ### Protection and relays
 
@@ -220,7 +237,7 @@ Est. = an estimate (**GUESS**, mostly from `wiring-plan-v2.md`) unless marked (7
 |---|---|---|---|---|
 | Solenoid valves | 4 | See Valves | See Valves | $44-160 |
 | Pump P-101 | 1 | See Pump | See Pump | $12 |
-| Float switches | 13 | See Float switches | See Float switches | $24 |
+| Float switches | 13 | See Float switches | See Float switches | $24-113 |
 | Flow sensor FT-101 | 1 | See Flow sensor | See Flow sensor | $8 |
 | HOA switch HS-101 | 1 | See HOA | See HOA | $6 |
 | E-stop | 1 | See E-stop | See E-stop | $9-18 |
@@ -254,14 +271,15 @@ Est. = an estimate (**GUESS**, mostly from `wiring-plan-v2.md`) unless marked (7
 | 8-core 24 AWG stranded (float cables) | about 2 m | One per tower | Any | $5 |
 | Cat5e, stranded (W-CA, W-CB) | about 6 m | **Stranded**, because it crosses the hinge; solid cable cracks. Cutting stranded patch cables is fine | Any patch cable labelled stranded | $6 |
 | Cat5e patch cords, PLC to switch | 3 + spare | | Any | $8 |
-| Hookup wire 18 and 22 AWG stranded, ferrules | 1 lot | Ferrules on stranded wire in screw terminals | Any; a ferrule crimper if none on hand | $10 |
+| Hookup wire 18 and 22 AWG stranded, ferrules | 1 lot | Ferrules on stranded wire in screw terminals | Any | $10 |
+| Ferrule crimper | 1 | Square or hex crimp for 22-18 AWG ferrules | Any (none on hand) | $20 |
 
 ### Panel, enclosures and printing
 
 | Part | Qty | Must meet | Where | Est. |
 |---|---|---|---|---|
 | Panel enclosure, 35 mm DIN rail, DIN terminal blocks | 1 lot | About 40 x 30 x 10 cm (**GUESS**: check the CLICK module depth before buying) | AutomationDirect, or any electrical supplier | $20 |
-| ASA filament, 1.75 mm, 1 kg | 1 | ASA, not PLA or PETG (coil heat). Print in an enclosed, ventilated printer | Polymaker, Prusament, or similar | $22 |
+| ASA filament, 1.75 mm, 1 kg | 1 | ASA, not PLA or PETG (coil heat). Print in an enclosed, ventilated printer: some teammates have printers, whether one is enclosed is open | Polymaker, Prusament, or similar | $22 |
 
 ## Not needed for the CLICK build
 
@@ -275,25 +293,31 @@ for the ESP32 inputs).
 The baseline with the `wiring-plan-v2.md` picks stays at about **$306** (**GUESS**,
 `click-wiring-v0.1.md`). Choosing the checked alternatives changes it per line: the U.S. Solid
 valves add about $8 over the Amazon pick, the GCX1131 E-stop about $9, a Blue Sea fuse block up to
-about $50, and the ROTEK pump about $116. A spare valve and a spare pump for the bench are worth
-budgeting.
+about $50, the Mean Well supply about $37 with its cord, the Littelfuse floats about $89, and the
+ROTEK pump about $116. The GFCI strip and a ferrule crimper (about $40 together, none on hand) were
+not in the earlier estimate. A spare valve and a spare pump for the bench are worth budgeting.
 
 ## Open items
 
-- [ ] Valves: bench-test the U.S. Solid valve first (flow at gravity head, coil and cover
-      temperature after 30 minutes). If it fails, test the Tameson ST-DA.
-- [ ] Amazon picks (valve B0D8XT47B2, pump B07R39RSRZ, floats B0DW8TT9LM, supply B00Z9X4GLW):
-      check stock and the "must meet" column on each listing.
-- [ ] Littelfuse 59630: float size, NO/NC flip, price.
-- [ ] Mean Well GST160A12-R7B: price and stock at a US distributor.
-- [ ] C&K 7207: confirm the function code and an orderable panel-mount, solder-lug part number.
+- [ ] Valves: bench-test both stage-1 valves (flow at gravity head, coil and cover temperature
+      after 30 minutes). If neither passes, test the Tameson ST-DA.
+- [ ] Pump: flow at 0.4 m lift (the listing gives no head figure) and priming at 35 mm.
+- [ ] Floats: choose the Amazon packs or the 59630. If Amazon, measure contact resistance and
+      check body size, thread and reversibility on arrival.
+- [ ] C&K 7207SYZQE: DigiKey stock and price.
 - [ ] A plastic needle valve with 1/4 in barbs on both ends.
 - [ ] Overflow tube inside diameter (at least 10 mm, or 3/8 in?).
 - [ ] XL-x03 series resistor with a 12 V-rated lamp.
-- [ ] Whether a GFCI strip, ferrule crimper and an enclosed printer for ASA are on hand.
+- [ ] An enclosed printer for ASA: ask the team.
 - [ ] Panel enclosure size against the CLICK module depth.
 
 ## Sources (read 7 Dec 2026)
+
+- Littelfuse 59630 float sensor datasheet, revised 04/29/19 (PDF supplied by the owner from DigiKey)
+- C&K 7000 series toggle switch datasheet (PDF supplied by the owner from DigiKey; ordering code and
+  switch function table)
+- Amazon listings B0D8XT47B2, B07R39RSRZ, B0DW8TT9LM, B00Z9X4GLW and the DigiKey and Mouser
+  prices: read by the owner, 7 Dec 2026
 
 - U.S. Solid 1/4 in nylon NC valve: https://ussolid.com/products/u-s-solid-electric-solenoid-valve-1-4-12v-dc-solenoid-valve-plastic-nylon-body-normally-closed-nbr-seal-html
 - Tameson ST-DA 1/4 in nylon EPDM 12 V DC: https://tameson.com/products/st-da014n030e-012dc-solenoid-valve-2way-014inch-nylon-0-8bar-epdm
